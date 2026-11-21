@@ -1,0 +1,17 @@
+{
+  "name": "Bajamar",
+  "short_name": "Bajamar",
+  "description": "Descarga vídeos de YouTube en MP4, MP3 o WAV.",
+  "lang": "es",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4efe4",
+  "theme_color": "#0b6a86",
+  "icons": [{ "src": "/icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }],
+  "share_target": {
+    "action": "/",
+    "method": "GET",
+    "params": { "title": "title", "text": "text", "url": "url" }
+  }
+}

@@ -1,0 +1,5 @@
+# Dependencias de la aplicación. Tras cambiar algo: make dependencias (regenera requirements.txt con hashes).
+# yt-dlp es la pieza que hay que mantener al día: cuando YouTube cambia algo, el arreglo llega en una
+# versión nueva. El flujo «Actualizar yt-dlp» de GitHub lo actualiza solo cada día.
+# [default] trae yt-dlp-ejs (el código que resuelve el reto de JavaScript de YouTube con deno).
+yt-dlp[default]==2026.10.26

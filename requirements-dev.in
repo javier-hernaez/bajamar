@@ -1,0 +1,5 @@
+# Herramientas de pruebas y calidad (no van en la imagen publicada).
+pytest==9.2.0
+pytest-cov
+ruff==0.17.6
+pip-audit

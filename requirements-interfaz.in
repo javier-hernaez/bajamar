@@ -1,0 +1,4 @@
+# Pruebas de la interfaz en navegador (se instalan en la imagen oficial de Playwright, que trae los
+# navegadores; su versión tiene que coincidir con la de este paquete: ver PLAYWRIGHT en el Makefile).
+pytest==9.2.0
+playwright==1.65.2

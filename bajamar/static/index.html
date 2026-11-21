@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bajamar</title>
+  <meta name="description" content="Descarga vídeos de YouTube en MP4, MP3 o WAV.">
+  <meta name="theme-color" content="#f4efe4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0d1a21" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="/icono.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/estilo.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1><img src="/icono.svg" alt="" width="28" height="28"> Bajamar</h1>
+
+    <form id="formulario" autocomplete="off" novalidate>
+      <div id="bloque-clave" class="campo" hidden>
+        <label for="clave">Clave de acceso</label>
+        <input id="clave" name="clave" type="password" autocomplete="current-password">
+      </div>
+
+      <div class="campo">
+        <label for="url">Enlace de YouTube</label>
+        <input id="url" name="url" type="url" inputmode="url" required
+               placeholder="https://www.youtube.com/watch?v=…" spellcheck="false" autofocus>
+      </div>
+
+      <div class="formatos" role="group" aria-label="Formato">
+        <button type="submit" name="formato" value="mp4">MP4 <small>vídeo</small></button>
+        <button type="submit" name="formato" value="mp3">MP3 <small>audio</small></button>
+        <button type="submit" name="formato" value="wav">WAV <small>audio</small></button>
+      </div>
+      <p id="aviso" class="aviso" role="alert" hidden></p>
+    </form>
+
+    <section id="tarjeta" class="tarjeta" hidden aria-labelledby="titulo">
+      <img id="miniatura" alt="" width="120" height="68">
+      <div class="detalle">
+        <p id="titulo" class="titulo">Preparando…</p>
+        <div id="barra" class="barra" role="progressbar" aria-labelledby="estado"
+             aria-valuemin="0" aria-valuemax="100"><span></span></div>
+        <p id="estado" class="estado" aria-live="polite"></p>
+        <div class="acciones">
+          <button id="cancelar" type="button" class="secundario">Cancelar</button>
+          <a id="enlace" class="enlace" hidden>¿No ha empezado? Pulsa aquí</a>
+          <button id="otro" type="button" class="secundario" hidden>Descargar otro</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    No se guarda nada de lo que descargas. Descarga solo contenido que tengas derecho a guardar.
+  </footer>
+</body>
+</html>

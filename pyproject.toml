@@ -1,0 +1,37 @@
+[project]
+name = "bajamar"
+description = "Descarga vídeos de YouTube en MP4, MP3 o WAV desde una página muy simple"
+requires-python = ">=3.11"
+dynamic = ["version"]
+readme = "README.md"
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "BLE", "A", "N", "SIM", "RUF"]
+ignore = [
+  "RUF001", "RUF002", "RUF003",  # tildes y comillas españolas en textos y comentarios
+  "N818",  # excepciones con nombre en castellano (ErrorMotor, Cancelado…)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S310", "S603", "S607"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+  "youtube: descarga de verdad de YouTube (necesita red; BAJAMAR_PRUEBA_YOUTUBE=1)",
+  "interfaz: prueba la página en un navegador con Playwright",
+]
+
+[tool.coverage.run]
+source = ["bajamar"]
+omit = ["bajamar/__main__.py", "bajamar/arranque.py"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+skip_covered = true
