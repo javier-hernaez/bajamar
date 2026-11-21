@@ -1,0 +1,2 @@
+# Empaquetado como ejecutable (.exe en Windows). Se instala junto a requirements.txt.
+pyinstaller==6.22.3

@@ -1,0 +1,63 @@
+name: Ejecutable
+
+# Bajamar.exe para Windows: un único fichero con Python, yt-dlp, ffmpeg y deno dentro. Al abrirlo
+# arranca en el propio equipo y abre el navegador. Se construye a mano (pestaña Actions) o al crear
+# una etiqueta v*; el resultado queda como artefacto del flujo.
+# Los binarios externos se descargan con versión fija y se comprueba su SHA-256.
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  FFMPEG_URL: https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip
+  FFMPEG_SHA256: b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd
+  DENO_URL: https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-pc-windows-msvc.zip
+  DENO_SHA256: cba84b26e0df5ae7f74fc66b86a95b866872a86292ebd84fa1e959927edd93bf
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: ffmpeg y deno
+        run: |
+          mkdir -p empaquetar/bin descargas
+          curl -fsSL --retry 3 -o descargas/ffmpeg.zip "$FFMPEG_URL"
+          curl -fsSL --retry 3 -o descargas/deno.zip "$DENO_URL"
+          echo "$FFMPEG_SHA256  descargas/ffmpeg.zip" | sha256sum -c -
+          echo "$DENO_SHA256  descargas/deno.zip" | sha256sum -c -
+          unzip -q -j descargas/ffmpeg.zip '*/bin/ffmpeg.exe' '*/bin/ffprobe.exe' -d empaquetar/bin
+          unzip -q -j descargas/deno.zip deno.exe -d empaquetar/bin
+          ls -la empaquetar/bin
+
+      - name: Construir
+        run: |
+          python -m pip install --require-hashes -r requirements.txt -r requirements-exe.txt
+          python empaquetar/construir.py
+          ls -la dist
+
+      - name: Comprobar que arranca
+        run: |
+          ./dist/Bajamar.exe --puerto 8030 --host 127.0.0.1 &
+          for _ in $(seq 1 60); do curl -fsS http://127.0.0.1:8030/api/estado && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8030/api/estado | grep -q '"ok": true'
+          curl -fsS http://127.0.0.1:8030/ | grep -q '<title>Bajamar</title>'
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Bajamar-windows
+          path: dist/Bajamar.exe
+          retention-days: 30
