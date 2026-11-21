@@ -1,0 +1,93 @@
+name: CI
+
+# Cada push y cada pull request pasan todas las comprobaciones. En main, y solo si todo pasa (también
+# Trivy y la prueba de humo), se publica ghcr.io/<repositorio>:latest y :<sha>; Watchtower, en el
+# servidor, la despliega sola en un minuto. Los lunes se reconstruye para recoger los parches de
+# seguridad de la imagen base aunque no haya cambios.
+# Las acciones van fijadas por SHA, con su versión al lado; Dependabot las mantiene al día.
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 3 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  pruebas:
+    name: Lint, pruebas y auditoría de dependencias
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: make lint pruebas
+
+  interfaz:
+    name: Interfaz en navegador (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: make interfaz
+
+  seguridad:
+    name: Secretos y análisis estático
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - run: make seguridad
+
+  imagen:
+    name: Imagen (construcción, Trivy, humo, publicación)
+    needs: [pruebas, interfaz, seguridad]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Construir
+        run: make imagen
+
+      - name: Trivy (falla con vulnerabilidades críticas o altas que tengan parche)
+        run: make trivy
+
+      - name: Prueba de humo
+        run: make humo
+
+      # Descarga de verdad de YouTube. No bloquea: YouTube a veces pide verificación a las IP de
+      # GitHub, y eso no dice nada de si funciona en el servidor. Si falla, queda el aviso en el resumen.
+      - name: Descarga real de YouTube (informativa)
+        continue-on-error: true
+        run: |
+          if HUMO_YOUTUBE=1 make humo; then
+            echo "✅ Descarga real de YouTube correcta" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "⚠️ La descarga real de YouTube ha fallado desde GitHub" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: Publicar :latest y :<sha>
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          REGISTRO_USUARIO: ${{ github.actor }}
+          REGISTRO_CLAVE: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORIO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          imagen="ghcr.io/${REPOSITORIO,,}"
+          echo "$REGISTRO_CLAVE" | docker login ghcr.io -u "$REGISTRO_USUARIO" --password-stdin
+          docker tag bajamar:candidata "$imagen:latest"
+          docker tag bajamar:candidata "$imagen:$SHA"
+          docker push "$imagen:$SHA"
+          docker push "$imagen:latest"
+          docker logout ghcr.io

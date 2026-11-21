@@ -1,0 +1,82 @@
+name: Actualizar yt-dlp
+
+# Cuando YouTube cambia cómo sirve los vídeos, el arreglo llega en una versión nueva de yt-dlp, a
+# menudo en horas. Este flujo mira cada día si hay versión nueva y, si la hay y las pruebas pasan,
+# la sube a main (y la lleva a develop) y lanza el CI, que publica la imagen; Watchtower hace el resto.
+# Sin intervención: en el peor caso el servidor va un día por detrás de yt-dlp.
+# También se puede lanzar a mano desde la pestaña Actions.
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: actualizar-ytdlp
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: ¿Hay versión nueva?
+        id: version
+        run: |
+          actual=$(sed -nE 's/^yt-dlp\[default\]==([0-9.]+).*/\1/p' requirements.in)
+          nueva=$(curl -fsS --retry 3 https://pypi.org/pypi/yt-dlp/json | jq -r .info.version)
+          # Solo versiones estables con el formato de yt-dlp (AAAA.MM.DD[.N]).
+          if ! [[ "$nueva" =~ ^[0-9]{4}\.[0-9]{1,2}\.[0-9]{1,2}(\.[0-9]+)?$ ]]; then
+            echo "::error::Versión inesperada en PyPI: $nueva"; exit 1
+          fi
+          echo "actual=$actual" >> "$GITHUB_OUTPUT"
+          echo "nueva=$nueva" >> "$GITHUB_OUTPUT"
+          if [ "$actual" = "$nueva" ]; then
+            echo "yt-dlp $actual ya es la última versión" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Fijar la versión nueva
+        if: steps.version.outputs.actual != steps.version.outputs.nueva
+        env:
+          NUEVA: ${{ steps.version.outputs.nueva }}
+        run: |
+          sed -i -E "s/^yt-dlp\[default\]==[0-9.]+/yt-dlp[default]==$NUEVA/" requirements.in
+          scripts/fijar-dependencias.sh
+          git diff --stat
+
+      - name: Pruebas con la versión nueva
+        if: steps.version.outputs.actual != steps.version.outputs.nueva
+        run: make lint pruebas imagen humo
+
+      - name: Descarga real de YouTube (informativa)
+        if: steps.version.outputs.actual != steps.version.outputs.nueva
+        continue-on-error: true
+        run: HUMO_YOUTUBE=1 make humo
+
+      - name: Subir a main y a develop y publicar
+        if: steps.version.outputs.actual != steps.version.outputs.nueva
+        env:
+          ACTUAL: ${{ steps.version.outputs.actual }}
+          NUEVA: ${{ steps.version.outputs.nueva }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add requirements*.txt requirements.in
+          git commit -m "Actualiza yt-dlp de $ACTUAL a $NUEVA"
+          git push origin HEAD:main
+          if git fetch origin develop && git checkout develop && git merge --no-ff main -m "Merge branch 'main' into develop"; then
+            git push origin develop
+          else
+            echo "::warning::No se pudo llevar el cambio a develop; hazlo a mano"
+          fi
+          # Un push hecho con GITHUB_TOKEN no lanza otros flujos: se lanza el CI explícitamente.
+          gh workflow run ci.yml --ref main
+          echo "yt-dlp actualizado de $ACTUAL a $NUEVA y publicado" >> "$GITHUB_STEP_SUMMARY"

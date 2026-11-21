@@ -1,0 +1,31 @@
+# Actualizaciones semanales de dependencias. Cada propuesta pasa por el CI completo y entra por
+# develop. Se esperan 7 días desde cada publicación: una versión recién salida y comprometida suele
+# retirarse antes. yt-dlp (y yt-dlp-ejs, que va con él) no esperan: los actualiza cada día el flujo
+# «Actualizar yt-dlp», porque cuando YouTube cambia algo el arreglo corre prisa.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    target-branch: develop
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: yt-dlp
+      - dependency-name: yt-dlp-ejs
+    groups:
+      python:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    target-branch: develop
+    cooldown: { default-days: 7 }
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    target-branch: develop
+    cooldown: { default-days: 7 }
