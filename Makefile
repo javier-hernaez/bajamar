@@ -48,9 +48,13 @@ imagen:
 	docker build --target runtime -t $(IMAGEN) \
 		--build-arg BAJAMAR_VERSION=$$(git rev-parse --short HEAD 2>/dev/null || echo dev) .
 
+# Los extractores de yt-dlp llevan escritas claves públicas de las API de otros sitios (p. ej. Shahid):
+# el buscador de secretos las confunde con credenciales. Se salta solo esa carpeta; el análisis de
+# vulnerabilidades del paquete yt-dlp sigue haciéndose.
 trivy:
 	docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache/trivy $(TRIVY) \
-		image --quiet --timeout 15m --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 --format table $(IMAGEN)
+		image --quiet --timeout 15m --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 --format table \
+		--skip-dirs "**/site-packages/yt_dlp/extractor" $(IMAGEN)
 
 humo:
 	IMAGEN=$(IMAGEN) scripts/humo.sh
