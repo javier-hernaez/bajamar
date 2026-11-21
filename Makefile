@@ -1,0 +1,62 @@
+# Todo se ejecuta en contenedores con versiones fijas: lo mismo aquí que en el CI.
+#   make todo      → lo que hace el CI antes de publicar (pruebas, seguridad, imagen, Trivy, humo)
+#   make youtube   → descarga de verdad de YouTube (dice si YouTube ha cambiado algo)
+#   make local     → arranca Bajamar en este equipo (necesita ffmpeg y deno en el PATH)
+
+IMAGEN      ?= bajamar:candidata
+DEV         ?= bajamar:dev
+PLAYWRIGHT  := mcr.microsoft.com/playwright/python:v1.65.2-noble
+GITLEAKS    := ghcr.io/gitleaks/gitleaks:v8.28.0
+SEMGREP     := semgrep/semgrep:1.140.0
+TRIVY       := aquasec/trivy:0.76.2
+COMO_YO     := -u "$$(id -u):$$(id -g)" -e HOME=/tmp
+MONTAR      := -v "$$PWD:/src" -w /src
+
+.PHONY: todo dev-imagen lint pruebas youtube interfaz seguridad imagen trivy humo dependencias local
+
+todo: lint pruebas interfaz seguridad imagen trivy humo
+
+dev-imagen:
+	docker build --target dev -t $(DEV) .
+
+lint: dev-imagen
+	docker run --rm $(COMO_YO) $(MONTAR) $(DEV) sh -c "ruff check --no-cache . && ruff format --no-cache --check ."
+
+pruebas: dev-imagen
+	docker run --rm $(COMO_YO) $(MONTAR) -e COVERAGE_FILE=/tmp/.coverage $(DEV) \
+		python -m pytest -p no:cacheprovider --cov
+	docker run --rm $(COMO_YO) $(MONTAR) $(DEV) \
+		pip-audit --strict --require-hashes --disable-pip -r requirements.txt
+
+youtube: dev-imagen
+	docker run --rm $(COMO_YO) $(MONTAR) -e BAJAMAR_PRUEBA_YOUTUBE=1 $(DEV) \
+		python -m pytest -p no:cacheprovider -m youtube -v
+
+interfaz:
+	docker run --rm --ipc=host -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -v "$$PWD:/src:ro" -w /src $(PLAYWRIGHT) sh -c "\
+		pip install -q --user --break-system-packages --no-warn-script-location \
+			--require-hashes -r requirements-interfaz.txt && \
+		python -m pytest -p no:cacheprovider -v tests/test_interfaz.py"
+
+seguridad:
+	docker run --rm -v "$$PWD:/repo" $(GITLEAKS) git /repo --redact --no-banner --exit-code 1
+	docker run --rm -v "$$PWD:/src" $(SEMGREP) semgrep scan --error --metrics=off \
+		--config p/owasp-top-ten --config p/python --config p/javascript \
+		--config p/dockerfile --config p/github-actions
+
+imagen:
+	docker build --target runtime -t $(IMAGEN) \
+		--build-arg BAJAMAR_VERSION=$$(git rev-parse --short HEAD 2>/dev/null || echo dev) .
+
+trivy:
+	docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache/trivy $(TRIVY) \
+		image --quiet --timeout 15m --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 --format table $(IMAGEN)
+
+humo:
+	IMAGEN=$(IMAGEN) scripts/humo.sh
+
+dependencias:
+	scripts/fijar-dependencias.sh
+
+local:
+	python3 -m bajamar --abrir

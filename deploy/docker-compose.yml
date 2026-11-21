@@ -1,0 +1,52 @@
+# Bajamar — despliegue en el servidor.
+#
+#   cd deploy
+#   cp .env.example .env     # opcional: clave de acceso y límites
+#   docker compose up -d     # usa la imagen publicada en GHCR
+#
+# Las actualizaciones llegan solas: el CI publica :latest y Watchtower (el que ya corre en el equipo,
+# con --label-enable) la despliega. Para construir aquí en vez de descargar: docker compose up -d --build
+name: bajamar
+
+services:
+  app:
+    image: ${BAJAMAR_IMAGEN:-ghcr.io/javier-hernaez/bajamar:latest}
+    build:
+      context: ..
+      target: runtime
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Madrid}
+      BAJAMAR_CLAVE: ${BAJAMAR_CLAVE:-}
+      # La IP real del cliente la pone el túnel de Cloudflare. Solo es fiable porque el puerto escucha
+      # en 127.0.0.1 y nadie más que el túnel llega a él.
+      BAJAMAR_CABECERA_IP: ${BAJAMAR_CABECERA_IP:-CF-Connecting-IP}
+      BAJAMAR_SIMULTANEAS: ${BAJAMAR_SIMULTANEAS:-2}
+      BAJAMAR_MAX_COLA: ${BAJAMAR_MAX_COLA:-10}
+      BAJAMAR_MAX_POR_IP: ${BAJAMAR_MAX_POR_IP:-2}
+      BAJAMAR_DURACION_MAX: ${BAJAMAR_DURACION_MAX:-10800}
+      BAJAMAR_TAMANO_MAX: ${BAJAMAR_TAMANO_MAX:-2147483648}
+      BAJAMAR_ALTURA_MAX: ${BAJAMAR_ALTURA_MAX:-1080}
+      BAJAMAR_YTDLP_OPCIONES: ${BAJAMAR_YTDLP_OPCIONES:-}
+      BAJAMAR_DEPURAR: ${BAJAMAR_DEPURAR:-}
+    # Solo en 127.0.0.1: desde fuera se entra por el túnel de Cloudflare.
+    ports: ["127.0.0.1:${BAJAMAR_PUERTO:-8030}:8030"]
+    # Ficheros en preparación. Se vacía al arrancar y cada fichero se borra al entregarlo o a los
+    # 10 minutos si nadie lo recoge.
+    volumes: [trabajo:/trabajo]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    cpus: 2.0
+    pids_limit: 256
+    stop_grace_period: 15s
+    logging:
+      driver: json-file
+      options: { max-size: "1m", max-file: "2" }
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
+
+volumes:
+  trabajo: {}
