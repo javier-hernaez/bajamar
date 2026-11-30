@@ -80,6 +80,16 @@ class Servidor(ThreadingHTTPServer):
             self._fallos_clave.setdefault(cliente, []).append(time.monotonic())
 
 
+class _SinCuerpo:
+    """Sustituye a la salida tras las cabeceras de una respuesta a HEAD."""
+
+    def write(self, datos: bytes) -> int:
+        return len(datos)
+
+    def flush(self) -> None:
+        pass
+
+
 class Manejador(BaseHTTPRequestHandler):
     server: Servidor
     server_version = "Bajamar"
@@ -90,6 +100,12 @@ class Manejador(BaseHTTPRequestHandler):
     # Sin registro de accesos: no queda rastro de quién descarga qué.
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
         return
+
+    def end_headers(self) -> None:
+        super().end_headers()
+        if self.command == "HEAD":
+            # Las cabeceras ya han salido; el cuerpo que venga detrás se tira.
+            self.wfile = _SinCuerpo()  # type: ignore[assignment]
 
     # --- utilidades ---------------------------------------------------------------------------------
     def _cabeceras_comunes(self) -> None:
@@ -183,6 +199,21 @@ class Manejador(BaseHTTPRequestHandler):
                 self._error(HTTPStatus.METHOD_NOT_ALLOWED, "Método no permitido.")
         else:
             self._estatico("/index.html" if ruta == "/" else ruta)
+
+    def do_HEAD(self) -> None:
+        """Igual que GET pero sin cuerpo (lo usan los monitores de disponibilidad). Las rutas de una
+        descarga no lo admiten: pedir el archivo lo entrega y lo borra."""
+        salida = self.wfile
+        try:
+            if _RUTA_TRABAJO.match(urlsplit(self.path).path):
+                self.send_response(HTTPStatus.METHOD_NOT_ALLOWED)
+                self.send_header("Allow", "GET, POST, DELETE")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+            else:
+                self.do_GET()
+        finally:
+            self.wfile = salida
 
     def do_POST(self) -> None:
         ruta = urlsplit(self.path).path
