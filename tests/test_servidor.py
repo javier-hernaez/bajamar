@@ -55,6 +55,19 @@ def test_config_y_estado(servidor):
     assert estado == 200 and datos["ok"] is True and datos["activos"] == 0
 
 
+def test_head_como_get_sin_cuerpo(servidor):
+    _, _, cliente = servidor
+    for ruta in ("/api/estado", "/api/config", "/", "/app.js"):
+        estado, cabeceras, cuerpo = cliente.pedir("HEAD", ruta)
+        _, _, cuerpo_get = cliente.pedir("GET", ruta)
+        assert estado == 200 and cuerpo == b"", ruta
+        assert int(cabeceras["content-length"]) == len(cuerpo_get), ruta
+    assert cliente.pedir("HEAD", "/no-existe")[0] == 404
+    # Pedir el archivo de una descarga lo entrega y lo borra: con HEAD no se toca.
+    estado, cabeceras, _ = cliente.pedir("HEAD", "/api/trabajos/" + "a" * 22 + "/archivo")
+    assert estado == 405 and "GET" in cabeceras["allow"]
+
+
 def test_estado_sin_ffmpeg_es_503(config, motor):
     srv, gestor = arrancar(config, motor, {"yt_dlp": "x", "ffmpeg": False, "deno": True})
     try:
