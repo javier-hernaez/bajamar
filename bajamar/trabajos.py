@@ -209,7 +209,6 @@ class Gestor:
     def _ejecutar(self, trabajo: Trabajo) -> None:
         if trabajo.carpeta is None:
             return
-        trabajo.carpeta.mkdir(parents=True)
 
         def avisar(avance: Avance) -> None:
             with self._lock:
@@ -223,6 +222,8 @@ class Gestor:
 
         inicio = time.monotonic()
         try:
+            # Dentro del try: con el disco lleno falla esta descarga, no el hilo que atiende la cola.
+            trabajo.carpeta.mkdir(parents=True)
             resultado = self.motor.descargar(
                 trabajo.id_video, trabajo.formato, trabajo.carpeta, avisar, trabajo.cancelado
             )
