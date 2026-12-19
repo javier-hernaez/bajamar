@@ -4,6 +4,7 @@ Se ejecuta en la imagen oficial de Playwright: make interfaz
 """
 
 import dataclasses
+import re
 
 import pytest
 
@@ -80,6 +81,26 @@ def test_progreso_y_cancelar(pagina, web):
             break
         pagina.wait_for_timeout(30)
     assert gestor.resumen()["activos"] == 0
+
+
+def test_sigue_tras_un_error_del_proxy(pagina, web):
+    url, _, _ = web
+    consultas = []
+
+    def responder(ruta):
+        consultas.append(ruta.request.url)
+        if len(consultas) == 1:
+            ruta.fulfill(status=502, content_type="text/html", body="<h1>Bad gateway</h1>")
+        else:
+            ruta.continue_()
+
+    pagina.route(re.compile(r"/api/trabajos/[^/]+$"), responder)
+    pagina.goto(url)
+    pagina.get_by_label("Enlace de YouTube").fill(ID_VIDEO)
+    with pagina.expect_download():
+        pagina.get_by_role("button", name="MP3").click()
+        pagina.locator("#estado").get_by_text("El servidor no responde").wait_for()
+    assert pagina.get_by_text("Listo: Vídeo «de prueba».mp3").is_visible()
 
 
 def test_errores_visibles(pagina, web):
