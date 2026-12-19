@@ -224,3 +224,13 @@ def test_estado_avisa_si_falla_todo(servidor):
     gestor.averias_seguidas = 3
     estado, datos = cliente.json("GET", "/api/estado")
     assert estado == 503 and datos["ok"] is False and datos["averias_seguidas"] == 3
+
+
+def test_fichero_borrado_del_disco(servidor):
+    _, gestor, cliente = servidor
+    trabajo = gestor.crear(ID_VIDEO, "mp3", "a")
+    _esperar(cliente, trabajo.id)
+    trabajo.archivo.unlink()
+    estado, datos = cliente.json("GET", f"/api/trabajos/{trabajo.id}/archivo")
+    assert estado == 404 and "ya no está disponible" in datos["error"]
+    assert trabajo.entregando is False

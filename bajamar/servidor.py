@@ -280,7 +280,13 @@ class Manejador(BaseHTTPRequestHandler):
             return
         completo = False
         try:
-            with trabajo.archivo.open("rb") as fichero:
+            fichero = trabajo.archivo.open("rb")
+        except OSError:
+            gestor.entregado(trabajo, completo)
+            self._error(HTTPStatus.NOT_FOUND, "El fichero ya no está disponible. Vuelve a pedirlo.")
+            return
+        try:
+            with fichero:
                 tamano = trabajo.archivo.stat().st_size
                 self.send_response(HTTPStatus.OK)
                 self.send_header(
