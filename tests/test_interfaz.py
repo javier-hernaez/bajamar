@@ -103,6 +103,27 @@ def test_sigue_tras_un_error_del_proxy(pagina, web):
     assert pagina.get_by_text("Listo: Vídeo «de prueba».mp3").is_visible()
 
 
+def test_cancelar_con_una_consulta_en_marcha(pagina, web):
+    url, motor, _ = web
+    motor.esperar = True
+    pendientes = []
+    pagina.route(re.compile(r"/api/trabajos/[^/]+$"), lambda ruta: pendientes.append(ruta))
+    pagina.goto(url)
+    pagina.get_by_label("Enlace de YouTube").fill(ID_VIDEO)
+    with pagina.expect_request(re.compile(r"/api/trabajos/[^/]+$")):
+        pagina.get_by_role("button", name="MP4").click()
+    pagina.get_by_role("button", name="Cancelar").click()
+    pagina.wait_for_timeout(100)
+    for ruta in pendientes:
+        if ruta.request.method == "GET":
+            ruta.fulfill(json={"estado": "descargando", "progreso": 0.5})
+        else:
+            ruta.continue_()
+    pagina.wait_for_timeout(200)
+    # Ni vuelve a salir la tarjeta ni hay errores de JavaScript (lo comprueba el fixture).
+    assert not pagina.locator("#tarjeta").is_visible()
+
+
 def test_errores_visibles(pagina, web):
     url, motor, _ = web
     pagina.goto(url)

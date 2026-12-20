@@ -115,21 +115,24 @@ function descargarFichero(id) {
 
 async function consultar() {
   if (!trabajo) return;
+  const consultado = trabajo;
   let respuesta;
   let datos;
   try {
-    respuesta = await fetch(`/api/trabajos/${trabajo.id}`, { cache: "no-store" });
+    respuesta = await fetch(`/api/trabajos/${consultado.id}`, { cache: "no-store" });
     if (respuesta.status !== 404) {
       // Con el servidor parado, el proxy contesta por él con una página de error, no con JSON.
       if (!respuesta.ok) throw new Error(`Error ${respuesta.status}`);
       datos = await respuesta.json();
     }
   } catch {
+    if (trabajo !== consultado) return;
     pintarBarra(null);
     estado.textContent = "El servidor no responde. Reintentando…";
     temporizador = setTimeout(consultar, 2500);
     return;
   }
+  if (trabajo !== consultado) return; // se canceló, o se pidió otra, mientras llegaba la respuesta
   if (respuesta.status === 404) {
     terminar();
     pintar({ estado: "error", error: "La descarga se ha perdido (¿se reinició el servidor?). Vuelve a pedirla." });
