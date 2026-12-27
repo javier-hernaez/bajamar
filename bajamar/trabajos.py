@@ -63,6 +63,7 @@ class Trabajo:
     nota: str | None = None
     carpeta: Path | None = None
     archivo: Path | None = None
+    tamano: int = 0
     visto: float = field(default_factory=time.monotonic)
     terminado: float | None = None
     entregando: bool = False
@@ -86,7 +87,7 @@ class Trabajo:
             datos["posicion"] = posicion
         if self.estado == "listo" and self.archivo:
             datos["nombre"] = self.archivo.name
-            datos["tamano"] = self.archivo.stat().st_size
+            datos["tamano"] = self.tamano
         return datos
 
 
@@ -140,6 +141,8 @@ class Gestor:
                 raise Rechazado("Ya tienes descargas en marcha. Espera a que terminen.")
             if len(activos) >= self.config.max_cola:
                 raise Rechazado("El servidor está ocupado. Prueba en unos minutos.", 503)
+            if not self._hay_sitio(len(activos) + 1):
+                raise Rechazado("El servidor no tiene sitio ahora mismo. Prueba en unos minutos.", 503)
             trabajo = Trabajo(
                 id=secrets.token_urlsafe(18),
                 id_video=id_video,
@@ -150,6 +153,17 @@ class Gestor:
             self._trabajos[trabajo.id] = trabajo
         self._cola.put(trabajo.id)
         return trabajo
+
+    def _hay_sitio(self, descargas: int) -> bool:
+        """Con el disco lleno no falla solo Bajamar, sino todo lo que haya en el equipo: se cuenta con lo
+        más que pueden ocupar las descargas en marcha y con lo que espera a que alguien lo recoja."""
+        if sum(t.tamano for t in self._trabajos.values()) >= self.config.espera_max:
+            return False
+        try:
+            libre = shutil.disk_usage(self.config.dir_trabajo).free
+        except OSError:
+            return True
+        return libre >= descargas * self.config.tamano_max
 
     def consultar(self, id_trabajo: str) -> dict[str, Any] | None:
         with self._lock:
@@ -262,6 +276,7 @@ class Gestor:
                 registro.exception("Detalle")
             self._fallar(trabajo, "Error inesperado en el servidor.")
             return
+        tamano = resultado.archivo.stat().st_size
         with self._lock:
             if trabajo.cancelado.is_set():
                 self._olvidar(trabajo)
@@ -269,6 +284,7 @@ class Gestor:
             self.averias_seguidas = 0
             trabajo.estado = "listo"
             trabajo.archivo = resultado.archivo
+            trabajo.tamano = tamano
             trabajo.titulo = resultado.titulo
             trabajo.nota = resultado.nota
             trabajo.progreso = 1.0

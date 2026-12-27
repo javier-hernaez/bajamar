@@ -46,6 +46,21 @@ M4A llevan título, autor, capítulos y portada.
 - **El fichero se envía con `sendfile`** (del disco a la red sin pasar por Python).
 - **Límites** configurables: descargas simultáneas, cola, descargas por persona, duración, tamaño y
   resolución máximos. Si alguien cierra la página, su descarga se cancela.
+- **El disco no se llena**: no se empieza una descarga si las que hay en marcha, en el peor caso, no
+  caben en lo que queda libre, ni si ya hay demasiado esperando a que alguien lo recoja.
+
+### Seguridad
+
+- **El servidor lee cada petición entera antes de contestar** y corta la conexión si no está claro
+  dónde acaba (`Transfer-Encoding`, dos `Content-Length`…). Lo que quedara sin leer se tomaría por
+  otra petición, y por la misma conexión del túnel llegan las de todo el mundo.
+- **Topes**: 8 KB y 10 segundos por cuerpo, y 100 conexiones a la vez; a partir de ahí, 503.
+- **Por persona es por casa**: en IPv6 se cuenta el bloque /64, que es lo que recibe cada conexión, no
+  cada una de sus direcciones. La clave admite diez fallos por cuarto de hora.
+- Sin JavaScript de fuera ni en línea (CSP), y HTTPS obligatorio en el navegador que ya haya entrado
+  por HTTPS.
+- Las dependencias van con su resumen criptográfico, y las imágenes de terceros de las que se copian
+  ffmpeg y deno, por huella.
 
 ### Privacidad
 
@@ -112,6 +127,7 @@ Todo por variables de entorno, todas opcionales (en el servidor, en `deploy/.env
 | `BAJAMAR_DURACION_MAX` | `10800` | Duración máxima del vídeo (s) |
 | `BAJAMAR_TAMANO_MAX` | `2147483648` | Tamaño máximo descargado de YouTube (bytes) |
 | `BAJAMAR_ALTURA_MAX` | `1080` | Resolución máxima del MP4 |
+| `BAJAMAR_ESPERA_MAX` | `21474836480` | Bytes listos y sin recoger entre todos; al llegar, no se empiezan más |
 | `BAJAMAR_CADUCIDAD` | `600` | Segundos que espera un fichero listo antes de borrarse |
 | `BAJAMAR_ABANDONO` | `300` | Sin noticias del navegador en este tiempo, se cancela |
 | `BAJAMAR_CABECERA_IP` | *(vacía)* | Cabecera con la IP real tras un proxy (`CF-Connecting-IP`) |
