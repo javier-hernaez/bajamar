@@ -14,6 +14,7 @@ import pytest
 
 from bajamar.config import Config
 from bajamar.motor import Avance, Cancelado, ErrorMotor, Resultado
+from bajamar.opciones import SIN_OPCIONES, Opciones
 from bajamar.servidor import Servidor
 from bajamar.trabajos import Gestor
 
@@ -29,10 +30,15 @@ class MotorFalso:
         self.soltar = threading.Event()  # si `esperar`, no termina hasta que se suelte
         self.esperar = False
         self.llamadas: list[tuple[str, str]] = []
+        self.opciones: list[Opciones] = []
+        self.nota: str | None = None
         self.contenido = b"ID3" + b"\x00" * 4096
 
-    def descargar(self, id_video, formato, destino: Path, avisar, cancelado) -> Resultado:
+    def descargar(
+        self, id_video, formato, destino: Path, avisar, cancelado, pedido: Opciones = SIN_OPCIONES
+    ) -> Resultado:
         self.llamadas.append((id_video, formato))
+        self.opciones.append(pedido)
         avisar(Avance("preparando"))
         avisar(Avance("descargando", progreso=0.5, velocidad=1000.0, eta=3, titulo="Vídeo «de prueba»"))
         if self.esperar:
@@ -48,7 +54,7 @@ class MotorFalso:
         avisar(Avance("procesando", paso="Convirtiendo el audio", titulo="Vídeo «de prueba»"))
         archivo = destino / f"Vídeo «de prueba».{formato}"
         archivo.write_bytes(self.contenido)
-        return Resultado(archivo=archivo, titulo="Vídeo «de prueba»")
+        return Resultado(archivo=archivo, titulo="Vídeo «de prueba»", nota=self.nota)
 
 
 def esperar_estado(gestor: Gestor, id_trabajo: str, estados: tuple[str, ...], tope: float = 5) -> dict:

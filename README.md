@@ -112,6 +112,7 @@ de un día. Qué hacer si corre prisa o no basta: [docs/youtube.md](docs/youtube
 ```
 bajamar/
   motor.py       todo lo que depende de YouTube: recetas de formato, opciones y errores de yt-dlp
+  opciones.py    qué más se puede pedir: recorte, calidad, subtítulos y patrocinios
   trabajos.py    cola en memoria, límites, cancelación y borrado
   servidor.py    HTTP (biblioteca estándar) y API
   enlaces.py     qué enlaces se aceptan
@@ -132,8 +133,10 @@ make youtube       # descarga de verdad de YouTube en todos los formatos
 make dependencias  # regenera los requirements*.txt (con hashes) desde los .in
 ```
 
-API: `POST /api/trabajos {"url", "formato"}` → `{"id"}`; `GET /api/trabajos/<id>` (estado y
-progreso); `GET /api/trabajos/<id>/archivo`; `DELETE /api/trabajos/<id>`; `GET /api/estado`.
+API: `POST /api/trabajos {"url", "formato", "opciones"}` → `{"id"}`; `GET /api/trabajos/<id>` (estado
+y progreso); `GET /api/trabajos/<id>/archivo`; `DELETE /api/trabajos/<id>`; `GET /api/estado`.
+`opciones` es optativo, y todos sus campos también:
+`{"inicio": "0:10", "fin": "1:00", "calidad": 720, "subtitulos": "es", "sin_patrocinios": true}`.
 
 ## Aviso
 
