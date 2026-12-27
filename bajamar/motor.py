@@ -22,7 +22,15 @@ from .enlaces import url_canonica
 
 registro = logging.getLogger("bajamar.motor")
 
-FORMATOS = ("mp4", "mp3", "wav")
+FORMATOS = ("mp4", "mp3", "m4a", "wav")
+
+# Título, autor y portada en los ficheros de audio, para que se vean bien en el reproductor.
+_ETIQUETAS: list[dict[str, Any]] = [
+    {"key": "FFmpegMetadata", "add_metadata": True},
+    {"key": "EmbedThumbnail"},
+]
+# YouTube sirve la portada en WebP, que muchos reproductores no enseñan.
+_PORTADA_JPG = {"key": "FFmpegThumbnailsConvertor", "format": "jpg", "when": "before_dl"}
 
 
 def recetas(altura_max: int) -> dict[str, dict[str, Any]]:
@@ -35,12 +43,25 @@ def recetas(altura_max: int) -> dict[str, dict[str, Any]]:
             "format_sort": [f"res:{altura_max}", "vcodec:h264", "acodec:aac", "ext:mp4:m4a"],
             "merge_output_format": "mp4",
         },
-        # Solo la pista de audio, convertida a MP3 VBR (~190 kbit/s) con título y autor.
+        # Solo la pista de audio, convertida a MP3 VBR (~190 kbit/s) con título, autor y portada.
         "mp3": {
             "format": "ba/b",
+            "writethumbnail": True,
             "postprocessors": [
+                _PORTADA_JPG,
                 {"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "2"},
-                {"key": "FFmpegMetadata", "add_metadata": True},
+                *_ETIQUETAS,
+            ],
+        },
+        # El audio AAC tal como lo sirve YouTube: sin volver a comprimir no pierde nada más y no
+        # cuesta CPU. Solo se convierte si el vídeo no trae pista AAC.
+        "m4a": {
+            "format": "ba[ext=m4a]/ba/b",
+            "writethumbnail": True,
+            "postprocessors": [
+                _PORTADA_JPG,
+                {"key": "FFmpegExtractAudio", "preferredcodec": "m4a"},
+                *_ETIQUETAS,
             ],
         },
         # Audio sin comprimir: decodificar es barato, pero el fichero ocupa ~10 MB por minuto.
@@ -57,6 +78,7 @@ _PASOS = {
     "FFmpegExtractAudio": "Convirtiendo el audio",
     "Metadata": "Añadiendo título y autor",
     "FFmpegMetadata": "Añadiendo título y autor",
+    "EmbedThumbnail": "Añadiendo la portada",
 }
 
 # Mensajes de yt-dlp → explicación para quien usa la página. Se comparan en minúsculas.

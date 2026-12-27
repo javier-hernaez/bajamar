@@ -259,7 +259,7 @@ class Manejador(BaseHTTPRequestHandler):
             return
         formato = str(datos.get("formato", "")).lower()
         if formato not in FORMATOS:
-            self._error(HTTPStatus.BAD_REQUEST, "Elige MP4, MP3 o WAV.")
+            self._error(HTTPStatus.BAD_REQUEST, "Elige MP4, MP3, M4A o WAV.")
             return
         try:
             id_video = extraer_id(str(datos.get("url", "")))

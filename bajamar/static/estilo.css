@@ -85,7 +85,7 @@ input:focus-visible { border-color: var(--mar); box-shadow: 0 0 0 3px var(--mar-
 
 .formatos {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 10px;
 }
 
@@ -203,6 +203,8 @@ footer {
 @media (max-width: 420px) {
   main { padding-top: 7vh; }
   #miniatura { width: 88px; height: 50px; }
+  .formatos { gap: 8px; }
+  .formatos button { padding: 10px 6px; }
   button small { display: none; }
 }
 

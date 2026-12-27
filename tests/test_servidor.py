@@ -50,7 +50,7 @@ def test_config_y_estado(servidor):
     _, _, cliente = servidor
     estado, datos = cliente.json("GET", "/api/config")
     assert estado == 200
-    assert datos == {"clave": False, "formatos": ["mp4", "mp3", "wav"], "version": "dev"}
+    assert datos == {"clave": False, "formatos": ["mp4", "mp3", "m4a", "wav"], "version": "dev"}
     estado, datos = cliente.json("GET", "/api/estado")
     assert estado == 200 and datos["ok"] is True and datos["activos"] == 0
 

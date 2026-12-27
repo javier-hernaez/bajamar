@@ -28,12 +28,17 @@ def test_traduce_errores(texto, esperado):
     assert esperado in m.traducir_error(texto)
 
 
+def _codec(receta):
+    return next(p["preferredcodec"] for p in receta["postprocessors"] if "preferredcodec" in p)
+
+
 def test_recetas():
     recetas = m.recetas(720)
     assert set(recetas) == set(m.FORMATOS)
     assert recetas["mp4"]["merge_output_format"] == "mp4"
     assert recetas["mp4"]["format_sort"][0] == "res:720"
-    assert recetas["mp3"]["postprocessors"][0]["preferredcodec"] == "mp3"
+    assert _codec(recetas["mp3"]) == "mp3"
+    assert _codec(recetas["m4a"]) == "m4a"
     assert recetas["wav"]["postprocessors"][0]["preferredcodec"] == "wav"
 
 
@@ -200,7 +205,7 @@ def test_descargar_bien(tmp_path, ydl_falso):
     assert resultado.archivo == tmp_path / "Título.mp3"
     assert resultado.titulo == "Título"
     assert [a.fase for a in avisos][:2] == ["preparando", "descargando"]
-    assert ydl_falso.ultimas_opciones["postprocessors"][0]["preferredcodec"] == "mp3"
+    assert _codec(ydl_falso.ultimas_opciones) == "mp3"
 
 
 @pytest.mark.parametrize(

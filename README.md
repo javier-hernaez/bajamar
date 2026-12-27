@@ -1,7 +1,7 @@
 # Bajamar
 
 Página web mínima para descargar vídeos de YouTube: pegas el enlace y eliges **MP4** (vídeo),
-**MP3** o **WAV** (audio). Muestra el progreso, no guarda nada de lo que se descarga y funciona igual
+**MP3**, **M4A** o **WAV** (audio). Muestra el progreso, no guarda nada de lo que se descarga y funciona igual
 en un servidor que como programa en el propio ordenador (un `.exe` en Windows).
 
 ![Bajamar descargando un vídeo](docs/captura.png)
@@ -11,7 +11,8 @@ en un servidor que como programa en el propio ordenador (un `.exe` en Windows).
 1. El navegador envía el enlace y el formato. Solo se aceptan vídeos de YouTube: el servidor no
    descarga de otros sitios ni hace peticiones a direcciones arbitrarias.
 2. El servidor descarga el vídeo con [yt-dlp](https://github.com/yt-dlp/yt-dlp) y, si hace falta,
-   lo pasa por ffmpeg: une vídeo y audio (MP4, sin recodificar) o convierte el audio (MP3, WAV).
+   lo pasa por ffmpeg: une vídeo y audio (MP4, sin recodificar) o convierte el audio (MP3, WAV). El M4A
+   es el audio tal como lo sirve YouTube, sin volver a comprimirlo.
    La página pregunta el estado cada segundo y enseña el porcentaje, la velocidad y lo que queda.
 3. Al terminar, el navegador se descarga el fichero y el servidor lo borra en ese momento.
 
@@ -127,7 +128,7 @@ Todo corre en contenedores con versiones fijas, igual que en el CI:
 make todo          # lo mismo que el CI antes de publicar
 make pruebas       # pruebas + auditoría de dependencias
 make interfaz      # la página en Chromium
-make youtube       # descarga de verdad de YouTube en los tres formatos
+make youtube       # descarga de verdad de YouTube en todos los formatos
 make dependencias  # regenera los requirements*.txt (con hashes) desde los .in
 ```
 

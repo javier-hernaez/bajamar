@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prueba de humo de la imagen con el mismo endurecimiento que en producción (solo lectura, sin
 # capacidades): arranca sana, sirve la página y la API responde.
-# Con HUMO_YOUTUBE=1 además descarga de verdad un vídeo corto en los tres formatos.
+# Con HUMO_YOUTUBE=1 además descarga de verdad un vídeo corto en todos los formatos.
 set -euo pipefail
 IMAGEN="${IMAGEN:-bajamar:candidata}"
 PUERTO="${PUERTO:-8039}"
@@ -32,7 +32,7 @@ test "$codigo" = 400
 leer() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
 
 if [ "${HUMO_YOUTUBE:-0}" = 1 ]; then
-  for formato in mp4 mp3 wav; do
+  for formato in mp4 mp3 m4a wav; do
     id=$(curl -fsS -X POST -H 'Content-Type: application/json' \
       -d "{\"url\":\"https://youtu.be/jNQXAC9IVRw\",\"formato\":\"$formato\"}" "$BASE/api/trabajos" |
       leer 'd["id"]')
