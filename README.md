@@ -19,6 +19,24 @@ en un servidor que como programa en el propio ordenador (un `.exe` en Windows).
 Hace falta que el servidor descargue primero el vídeo: YouTube ata cada enlace de descarga a la IP
 que lo pidió, así que el navegador no puede ir directamente a YouTube.
 
+### Opciones
+
+En un desplegable, para que la página siga siendo pegar y pulsar. Todas son optativas:
+
+- **Desde / Hasta**: quedarse solo con un trozo (`1:30`, `1:02:03` o segundos). En audio el corte es
+  exacto; en MP4 cae en el fotograma clave anterior, porque no se recodifica, y puede empezar unos
+  segundos antes.
+- **Calidad del MP4**: 720p, 480p… por debajo del máximo del servidor, para que ocupe menos.
+- **Subtítulos del MP4**: en español o en inglés, incrustados como pista que se activa en el
+  reproductor. Se prefieren los escritos por alguien; si no hay, los automáticos de YouTube. Si no
+  existen o YouTube no los da, el vídeo se entrega igual y la página lo dice.
+- **Quitar patrocinios**: corta la publicidad y la autopromoción que la comunidad de
+  [SponsorBlock](https://sponsor.ajay.app/) ha marcado en ese vídeo. Solo se consulta al marcar la
+  casilla, y se le envían cuatro caracteres del resumen SHA-256 del identificador, no el vídeo.
+
+La calidad, los subtítulos y los patrocinios se recuerdan en el navegador; el recorte, no. Los MP3 y
+M4A llevan título, autor, capítulos y portada.
+
 ### Poca carga en el servidor
 
 - **Sin recodificar vídeo**: el MP4 se une con copia de flujos (H.264 + AAC preferidos), casi sin

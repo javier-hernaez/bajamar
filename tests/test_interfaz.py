@@ -8,6 +8,8 @@ import re
 
 import pytest
 
+from bajamar.opciones import Opciones
+
 from .conftest import ID_VIDEO, arrancar, detener
 
 playwright = pytest.importorskip("playwright.sync_api")
@@ -139,6 +141,42 @@ def test_errores_visibles(pagina, web):
     pagina.locator("#estado.error").get_by_text("El vídeo es privado.").wait_for()
 
 
+def test_opciones(pagina, web):
+    url, motor, _ = web
+    motor.nota = "Los subtítulos son los automáticos de YouTube."
+    pagina.goto(url)
+    pagina.get_by_text("Opciones").click()
+    pagina.get_by_label("Desde").fill("0:10")
+    pagina.get_by_label("Hasta").fill("1:00")
+    pagina.get_by_label("Calidad del MP4").select_option("720p")
+    pagina.get_by_label("Subtítulos del MP4").select_option("Español")
+    pagina.get_by_label("Quitar patrocinios").check()
+    resumen = "de 0:10 a 1:00 · 720p · subtítulos en español · sin patrocinios"
+    assert pagina.locator("#resumen").inner_text() == resumen
+    pagina.get_by_label("Enlace de YouTube").fill(ID_VIDEO)
+    with pagina.expect_download():
+        pagina.get_by_role("button", name="MP4").click()
+    assert motor.opciones == [Opciones(720, 10, 60, "es", True)]
+    assert pagina.get_by_text("Los subtítulos son los automáticos").is_visible()
+
+    # El recorte es de ese vídeo; lo demás se recuerda, también al volver otro día.
+    pagina.get_by_role("button", name="Descargar otro").click()
+    assert pagina.locator("#resumen").inner_text() == "720p · subtítulos en español · sin patrocinios"
+    pagina.reload()
+    pagina.locator("#resumen").get_by_text("720p · subtítulos en español · sin patrocinios").wait_for()
+
+
+def test_recorte_mal_escrito(pagina, web):
+    url, motor, _ = web
+    pagina.goto(url)
+    pagina.get_by_text("Opciones").click()
+    pagina.get_by_label("Desde").fill("un minuto")
+    pagina.get_by_label("Enlace de YouTube").fill(ID_VIDEO)
+    pagina.get_by_role("button", name="M4A").click()
+    pagina.get_by_role("alert").get_by_text("Escribe los tiempos del recorte como 1:30").wait_for()
+    assert motor.llamadas == []
+
+
 def test_enlace_compartido_desde_otra_app(pagina, web):
     url, _, _ = web
     pagina.goto(f"{url}/?text=Mira%20esto%20https%3A%2F%2Fyoutu.be%2F{ID_VIDEO}")
@@ -173,6 +211,7 @@ def test_movil_sin_desbordes(navegador, web):
     contexto = navegador.new_context(viewport={"width": 360, "height": 740})
     pagina = contexto.new_page()
     pagina.goto(url)
+    pagina.get_by_text("Opciones").click()
     ancho = pagina.evaluate("document.documentElement.scrollWidth")
     assert ancho <= 360
     contexto.close()
