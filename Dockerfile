@@ -4,8 +4,9 @@
 
 # ffmpeg y ffprobe estáticos (unir vídeo y audio, convertir a MP3/WAV) y deno (yt-dlp lo usa para
 # resolver el reto de JavaScript de YouTube). Binarios sueltos: sin cientos de bibliotecas del sistema.
-FROM mwader/static-ffmpeg:9.1 AS ffmpeg
-FROM denoland/deno:bin-2.9.8 AS deno
+# Fijadas por huella: aunque alguien se haga con esas cuentas y cambie la etiqueta, aquí no entra nada.
+FROM mwader/static-ffmpeg:9.1@sha256:dd09509d8c2152bfa601c8c20e3dd166bde906d37951b9f7e8bbd922267f5ac9 AS ffmpeg
+FROM denoland/deno:bin-2.9.8@sha256:b507583d3c68ba69f3ed2ce5969ae5b8b70f43421c781279c7aea06435263543 AS deno
 
 # --- Base: Python + binarios -------------------------------------------------------------------------
 FROM python:3.14-slim-trixie AS base

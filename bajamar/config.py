@@ -55,6 +55,7 @@ class Config:
     duracion_max: int = 3 * 3600  # segundos
     tamano_max: int = 2 * 1024**3  # bytes por fichero descargado de YouTube
     altura_max: int = 1080  # resolución máxima del MP4
+    espera_max: int = 20 * 1024**3  # bytes listos y sin recoger, entre todos: a partir de ahí, a esperar
     # Un fichero listo que nadie recoge se borra pasados estos segundos.
     caducidad: int = 600
     # Si el navegador deja de preguntar por un trabajo durante este tiempo, se cancela.
@@ -85,6 +86,7 @@ class Config:
             duracion_max=_entero("BAJAMAR_DURACION_MAX", defecto.duracion_max, 1),
             tamano_max=_entero("BAJAMAR_TAMANO_MAX", defecto.tamano_max, 1),
             altura_max=_entero("BAJAMAR_ALTURA_MAX", defecto.altura_max, 144),
+            espera_max=_entero("BAJAMAR_ESPERA_MAX", defecto.espera_max, 1),
             caducidad=_entero("BAJAMAR_CADUCIDAD", defecto.caducidad, 30),
             abandono=_entero("BAJAMAR_ABANDONO", defecto.abandono, 30),
             cabecera_ip=os.environ.get("BAJAMAR_CABECERA_IP", "").strip(),

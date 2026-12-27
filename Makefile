@@ -5,10 +5,11 @@
 
 IMAGEN      ?= bajamar:candidata
 DEV         ?= bajamar:dev
-PLAYWRIGHT  := mcr.microsoft.com/playwright/python:v1.65.2-noble
-GITLEAKS    := ghcr.io/gitleaks/gitleaks:v8.28.0
-SEMGREP     := semgrep/semgrep:1.140.0
-TRIVY       := aquasec/trivy:0.76.2
+# Fijadas por huella: Trivy recibe el socket de Docker, y todas corren donde se publica la imagen.
+PLAYWRIGHT  := mcr.microsoft.com/playwright/python:v1.65.2-noble@sha256:38dd67fc654b56b3cba611e4c8eb71cd33750e1cd29eea2a5dc00b484817a75f
+GITLEAKS    := ghcr.io/gitleaks/gitleaks:v8.28.0@sha256:cdbb7c955abce02001a9f6c9f602fb195b7fadc1e812065883f695d1eeaba854
+SEMGREP     := semgrep/semgrep:1.140.0@sha256:4372a1de903521f9f10f877b6caf15d150d17e1ca592582682c8d02b77cbd4f6
+TRIVY       := aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
 COMO_YO     := -u "$$(id -u):$$(id -g)" -e HOME=/tmp
 MONTAR      := -v "$$PWD:/src" -w /src
 
