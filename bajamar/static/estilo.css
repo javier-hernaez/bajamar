@@ -68,7 +68,7 @@ label {
   color: var(--suave);
 }
 
-input {
+input, select {
   width: 100%;
   padding: 14px 16px;
   font: inherit;
@@ -81,11 +81,11 @@ input {
   transition: border-color 0.15s ease;
 }
 
-input:focus-visible { border-color: var(--mar); box-shadow: 0 0 0 3px var(--mar-suave); }
+input:focus-visible, select:focus-visible { border-color: var(--mar); box-shadow: 0 0 0 3px var(--mar-suave); }
 
 .formatos {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 10px;
 }
 
@@ -123,6 +123,42 @@ button:focus-visible, .enlace:focus-visible { outline: 3px solid var(--mar); out
   min-height: 40px;
   font-weight: 500;
 }
+
+.opciones { margin-top: 14px; }
+
+.opciones summary {
+  padding: 8px 0;
+  font-size: 0.95rem;
+  color: var(--suave);
+  cursor: pointer;
+}
+
+.opciones summary:focus-visible { outline: 3px solid var(--mar); outline-offset: 2px; border-radius: 6px; }
+.resumen { color: var(--texto); }
+.resumen:not(:empty)::before { content: "· "; }
+
+.rejilla {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 6px 0 14px;
+}
+
+.rejilla input, .rejilla select { padding: 11px 12px; font-size: 1rem; }
+
+.casilla {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 0;
+  font-size: 1rem;
+  color: var(--texto);
+  cursor: pointer;
+}
+
+.casilla input { flex: none; width: 20px; height: 20px; accent-color: var(--mar); }
+.casilla small { color: var(--suave); }
 
 .aviso { margin: 12px 0 0; color: var(--error); }
 
@@ -190,6 +226,8 @@ button:focus-visible, .enlace:focus-visible { outline: 3px solid var(--mar); out
 
 .estado.error { color: var(--error); }
 
+.nota { margin: -4px 0 10px; font-size: 0.92rem; }
+
 .acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .enlace { color: var(--mar); font-size: 0.92rem; }
 
@@ -203,7 +241,10 @@ footer {
 @media (max-width: 420px) {
   main { padding-top: 7vh; }
   #miniatura { width: 88px; height: 50px; }
+  .formatos { gap: 8px; }
+  .formatos button { padding: 10px 6px; }
   button small { display: none; }
+  .casilla small { display: block; }
 }
 
 @media (prefers-reduced-motion: reduce) {

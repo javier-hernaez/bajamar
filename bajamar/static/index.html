@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Bajamar</title>
-  <meta name="description" content="Descarga vídeos de YouTube en MP4, MP3 o WAV.">
+  <meta name="description" content="Descarga vídeos de YouTube en MP4, MP3, M4A o WAV.">
   <meta name="theme-color" content="#f4efe4" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0d1a21" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="/icono.svg" type="image/svg+xml">
@@ -31,8 +31,39 @@
       <div class="formatos" role="group" aria-label="Formato">
         <button type="submit" name="formato" value="mp4">MP4 <small>vídeo</small></button>
         <button type="submit" name="formato" value="mp3">MP3 <small>audio</small></button>
+        <button type="submit" name="formato" value="m4a">M4A <small>original</small></button>
         <button type="submit" name="formato" value="wav">WAV <small>audio</small></button>
       </div>
+
+      <details id="opciones" class="opciones">
+        <summary>Opciones <span id="resumen" class="resumen"></span></summary>
+        <div class="rejilla">
+          <div>
+            <label for="inicio">Desde</label>
+            <input id="inicio" name="inicio" inputmode="numeric" maxlength="8" placeholder="0:00">
+          </div>
+          <div>
+            <label for="fin">Hasta</label>
+            <input id="fin" name="fin" inputmode="numeric" maxlength="8" placeholder="el final">
+          </div>
+          <div>
+            <label for="calidad">Calidad del MP4</label>
+            <select id="calidad" name="calidad"><option value="">La mejor</option></select>
+          </div>
+          <div>
+            <label for="subtitulos">Subtítulos del MP4</label>
+            <select id="subtitulos" name="subtitulos">
+              <option value="">Sin subtítulos</option>
+              <option value="es">Español</option>
+              <option value="en">Inglés</option>
+            </select>
+          </div>
+        </div>
+        <label class="casilla">
+          <input id="sin-patrocinios" name="sin_patrocinios" type="checkbox">
+          <span>Quitar patrocinios <small>según lo marcado en SponsorBlock</small></span>
+        </label>
+      </details>
       <p id="aviso" class="aviso" role="alert" hidden></p>
     </form>
 
@@ -43,6 +74,7 @@
         <div id="barra" class="barra" role="progressbar" aria-labelledby="estado"
              aria-valuemin="0" aria-valuemax="100"><span></span></div>
         <p id="estado" class="estado" aria-live="polite"></p>
+        <p id="nota" class="nota" hidden></p>
         <div class="acciones">
           <button id="cancelar" type="button" class="secundario">Cancelar</button>
           <a id="enlace" class="enlace" hidden>¿No ha empezado? Pulsa aquí</a>

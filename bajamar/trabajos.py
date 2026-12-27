@@ -19,13 +19,20 @@ from typing import Any, Protocol
 from .config import Config
 from .enlaces import miniatura
 from .motor import Avance, Aviso, Cancelado, ErrorMotor, Resultado
+from .opciones import SIN_OPCIONES, Opciones
 
 registro = logging.getLogger("bajamar.trabajos")
 
 
 class Motor(Protocol):
     def descargar(
-        self, id_video: str, formato: str, destino: Path, avisar: Aviso, cancelado: threading.Event
+        self,
+        id_video: str,
+        formato: str,
+        destino: Path,
+        avisar: Aviso,
+        cancelado: threading.Event,
+        pedido: Opciones,
     ) -> Resultado: ...
 
 
@@ -45,6 +52,7 @@ class Trabajo:
     id_video: str
     formato: str
     cliente: str
+    opciones: Opciones = SIN_OPCIONES
     estado: str = "en_cola"
     progreso: float | None = None
     velocidad: float | None = None
@@ -52,6 +60,7 @@ class Trabajo:
     titulo: str | None = None
     paso: str | None = None
     error: str | None = None
+    nota: str | None = None
     carpeta: Path | None = None
     archivo: Path | None = None
     visto: float = field(default_factory=time.monotonic)
@@ -71,6 +80,7 @@ class Trabajo:
             "eta": self.eta,
             "paso": self.paso,
             "error": self.error,
+            "nota": self.nota,
         }
         if posicion is not None:
             datos["posicion"] = posicion
@@ -123,7 +133,7 @@ class Gestor:
                 shutil.rmtree(hijo, ignore_errors=True)
 
     # --- API ----------------------------------------------------------------------------------------
-    def crear(self, id_video: str, formato: str, cliente: str) -> Trabajo:
+    def crear(self, id_video: str, formato: str, cliente: str, opciones: Opciones = SIN_OPCIONES) -> Trabajo:
         with self._lock:
             activos = [t for t in self._trabajos.values() if t.estado in ACTIVOS]
             if sum(1 for t in activos if t.cliente == cliente) >= self.config.max_por_ip:
@@ -131,7 +141,11 @@ class Gestor:
             if len(activos) >= self.config.max_cola:
                 raise Rechazado("El servidor está ocupado. Prueba en unos minutos.", 503)
             trabajo = Trabajo(
-                id=secrets.token_urlsafe(18), id_video=id_video, formato=formato, cliente=cliente
+                id=secrets.token_urlsafe(18),
+                id_video=id_video,
+                formato=formato,
+                cliente=cliente,
+                opciones=opciones,
             )
             self._trabajos[trabajo.id] = trabajo
         self._cola.put(trabajo.id)
@@ -225,7 +239,12 @@ class Gestor:
             # Dentro del try: con el disco lleno falla esta descarga, no el hilo que atiende la cola.
             trabajo.carpeta.mkdir(parents=True)
             resultado = self.motor.descargar(
-                trabajo.id_video, trabajo.formato, trabajo.carpeta, avisar, trabajo.cancelado
+                trabajo.id_video,
+                trabajo.formato,
+                trabajo.carpeta,
+                avisar,
+                trabajo.cancelado,
+                trabajo.opciones,
             )
         except Cancelado:
             with self._lock:
@@ -251,6 +270,7 @@ class Gestor:
             trabajo.estado = "listo"
             trabajo.archivo = resultado.archivo
             trabajo.titulo = resultado.titulo
+            trabajo.nota = resultado.nota
             trabajo.progreso = 1.0
             trabajo.paso = trabajo.velocidad = trabajo.eta = None
             trabajo.terminado = time.monotonic()
