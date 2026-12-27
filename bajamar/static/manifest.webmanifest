@@ -1,7 +1,7 @@
 {
   "name": "Bajamar",
   "short_name": "Bajamar",
-  "description": "Descarga vídeos de YouTube en MP4, MP3 o WAV.",
+  "description": "Descarga vídeos de YouTube en MP4, MP3, M4A o WAV.",
   "lang": "es",
   "start_url": "/",
   "scope": "/",

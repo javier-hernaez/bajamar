@@ -175,3 +175,16 @@ def test_averias_seguidas(gestor, motor):
     motor.excepcion = None
     esperar_estado(gestor, gestor.crear(ID_VIDEO, "mp3", "w").id, ("listo",))
     assert gestor.resumen()["averias_seguidas"] == 0
+
+
+def test_sin_sitio_para_la_carpeta_la_cola_sigue(gestor, config):
+    # Un fichero donde debería ir la carpeta hace fallar mkdir, como un disco lleno.
+    config.dir_trabajo.rmdir()
+    config.dir_trabajo.write_text("")
+    for _ in range(config.simultaneas + 1):
+        trabajo = gestor.crear(ID_VIDEO, "mp3", "a")
+        datos = esperar_estado(gestor, trabajo.id, ("error",))
+        assert datos["error"] == "Error inesperado en el servidor."
+    config.dir_trabajo.unlink()
+    config.dir_trabajo.mkdir()
+    esperar_estado(gestor, gestor.crear(ID_VIDEO, "mp3", "a").id, ("listo",))

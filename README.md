@@ -1,7 +1,7 @@
 # Bajamar
 
 Página web mínima para descargar vídeos de YouTube: pegas el enlace y eliges **MP4** (vídeo),
-**MP3** o **WAV** (audio). Muestra el progreso, no guarda nada de lo que se descarga y funciona igual
+**MP3**, **M4A** o **WAV** (audio). Muestra el progreso, no guarda nada de lo que se descarga y funciona igual
 en un servidor que como programa en el propio ordenador (un `.exe` en Windows).
 
 ![Bajamar descargando un vídeo](docs/captura.png)
@@ -11,12 +11,31 @@ en un servidor que como programa en el propio ordenador (un `.exe` en Windows).
 1. El navegador envía el enlace y el formato. Solo se aceptan vídeos de YouTube: el servidor no
    descarga de otros sitios ni hace peticiones a direcciones arbitrarias.
 2. El servidor descarga el vídeo con [yt-dlp](https://github.com/yt-dlp/yt-dlp) y, si hace falta,
-   lo pasa por ffmpeg: une vídeo y audio (MP4, sin recodificar) o convierte el audio (MP3, WAV).
+   lo pasa por ffmpeg: une vídeo y audio (MP4, sin recodificar) o convierte el audio (MP3, WAV). El M4A
+   es el audio tal como lo sirve YouTube, sin volver a comprimirlo.
    La página pregunta el estado cada segundo y enseña el porcentaje, la velocidad y lo que queda.
 3. Al terminar, el navegador se descarga el fichero y el servidor lo borra en ese momento.
 
 Hace falta que el servidor descargue primero el vídeo: YouTube ata cada enlace de descarga a la IP
 que lo pidió, así que el navegador no puede ir directamente a YouTube.
+
+### Opciones
+
+En un desplegable, para que la página siga siendo pegar y pulsar. Todas son optativas:
+
+- **Desde / Hasta**: quedarse solo con un trozo (`1:30`, `1:02:03` o segundos). En audio el corte es
+  exacto; en MP4 cae en el fotograma clave anterior, porque no se recodifica, y puede empezar unos
+  segundos antes.
+- **Calidad del MP4**: 720p, 480p… por debajo del máximo del servidor, para que ocupe menos.
+- **Subtítulos del MP4**: en español o en inglés, incrustados como pista que se activa en el
+  reproductor. Se prefieren los escritos por alguien; si no hay, los automáticos de YouTube. Si no
+  existen o YouTube no los da, el vídeo se entrega igual y la página lo dice.
+- **Quitar patrocinios**: corta la publicidad y la autopromoción que la comunidad de
+  [SponsorBlock](https://sponsor.ajay.app/) ha marcado en ese vídeo. Solo se consulta al marcar la
+  casilla, y se le envían cuatro caracteres del resumen SHA-256 del identificador, no el vídeo.
+
+La calidad, los subtítulos y los patrocinios se recuerdan en el navegador; el recorte, no. Los MP3 y
+M4A llevan título, autor, capítulos y portada.
 
 ### Poca carga en el servidor
 
@@ -111,6 +130,7 @@ de un día. Qué hacer si corre prisa o no basta: [docs/youtube.md](docs/youtube
 ```
 bajamar/
   motor.py       todo lo que depende de YouTube: recetas de formato, opciones y errores de yt-dlp
+  opciones.py    qué más se puede pedir: recorte, calidad, subtítulos y patrocinios
   trabajos.py    cola en memoria, límites, cancelación y borrado
   servidor.py    HTTP (biblioteca estándar) y API
   enlaces.py     qué enlaces se aceptan
@@ -127,12 +147,14 @@ Todo corre en contenedores con versiones fijas, igual que en el CI:
 make todo          # lo mismo que el CI antes de publicar
 make pruebas       # pruebas + auditoría de dependencias
 make interfaz      # la página en Chromium
-make youtube       # descarga de verdad de YouTube en los tres formatos
+make youtube       # descarga de verdad de YouTube en todos los formatos
 make dependencias  # regenera los requirements*.txt (con hashes) desde los .in
 ```
 
-API: `POST /api/trabajos {"url", "formato"}` → `{"id"}`; `GET /api/trabajos/<id>` (estado y
-progreso); `GET /api/trabajos/<id>/archivo`; `DELETE /api/trabajos/<id>`; `GET /api/estado`.
+API: `POST /api/trabajos {"url", "formato", "opciones"}` → `{"id"}`; `GET /api/trabajos/<id>` (estado
+y progreso); `GET /api/trabajos/<id>/archivo`; `DELETE /api/trabajos/<id>`; `GET /api/estado`.
+`opciones` es optativo, y todos sus campos también:
+`{"inicio": "0:10", "fin": "1:00", "calidad": 720, "subtitulos": "es", "sin_patrocinios": true}`.
 
 ## Aviso
 

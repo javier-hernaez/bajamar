@@ -1,6 +1,6 @@
 [project]
 name = "bajamar"
-description = "Descarga vídeos de YouTube en MP4, MP3 o WAV desde una página muy simple"
+description = "Descarga vídeos de YouTube en MP4, MP3, M4A o WAV desde una página muy simple"
 requires-python = ">=3.11"
 dynamic = ["version"]
 readme = "README.md"

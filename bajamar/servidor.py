@@ -20,6 +20,7 @@ from . import __version__
 from .config import Config
 from .enlaces import EnlaceNoValido, extraer_id
 from .motor import FORMATOS
+from .opciones import OpcionNoValida, alturas_disponibles, leer_opciones
 from .trabajos import Gestor, Rechazado
 
 registro = logging.getLogger("bajamar.servidor")
@@ -173,6 +174,8 @@ class Manejador(BaseHTTPRequestHandler):
                 {
                     "clave": bool(self.server.config.clave),
                     "formatos": list(FORMATOS),
+                    "altura_max": self.server.config.altura_max,
+                    "alturas": alturas_disponibles(self.server.config.altura_max),
                     "version": __version__,
                 },
             )
@@ -259,12 +262,13 @@ class Manejador(BaseHTTPRequestHandler):
             return
         formato = str(datos.get("formato", "")).lower()
         if formato not in FORMATOS:
-            self._error(HTTPStatus.BAD_REQUEST, "Elige MP4, MP3 o WAV.")
+            self._error(HTTPStatus.BAD_REQUEST, "Elige MP4, MP3, M4A o WAV.")
             return
         try:
             id_video = extraer_id(str(datos.get("url", "")))
-            trabajo = self.server.gestor.crear(id_video, formato, cliente)
-        except EnlaceNoValido as exc:
+            opciones = leer_opciones(datos.get("opciones"), formato)
+            trabajo = self.server.gestor.crear(id_video, formato, cliente, opciones)
+        except (EnlaceNoValido, OpcionNoValida) as exc:
             self._error(HTTPStatus.BAD_REQUEST, str(exc))
             return
         except Rechazado as exc:
@@ -280,7 +284,13 @@ class Manejador(BaseHTTPRequestHandler):
             return
         completo = False
         try:
-            with trabajo.archivo.open("rb") as fichero:
+            fichero = trabajo.archivo.open("rb")
+        except OSError:
+            gestor.entregado(trabajo, completo)
+            self._error(HTTPStatus.NOT_FOUND, "El fichero ya no está disponible. Vuelve a pedirlo.")
+            return
+        try:
+            with fichero:
                 tamano = trabajo.archivo.stat().st_size
                 self.send_response(HTTPStatus.OK)
                 self.send_header(

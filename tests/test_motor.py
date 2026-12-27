@@ -1,15 +1,19 @@
 """El envoltorio de yt-dlp, sin red: se sustituye YoutubeDL por un doble."""
 
+import io
 import threading
 from pathlib import Path
 from typing import ClassVar
 
 import pytest
 import yt_dlp
+from yt_dlp.networking import Response
+from yt_dlp.networking.exceptions import HTTPError
 from yt_dlp.utils import DownloadCancelled, DownloadError
 
 from bajamar import motor as m
 from bajamar.config import Config
+from bajamar.opciones import Opciones
 
 
 @pytest.mark.parametrize(
@@ -21,6 +25,7 @@ from bajamar.config import Config
         ("ERROR: [youtube] x: Video unavailable", "no existe"),
         ("ERROR: This video is DRM protected", "DRM"),
         ("ERROR: unable to download: HTTP Error 503", "conectar"),
+        ("ERROR: Unable to communicate with SponsorBlock API: HTTP Error 502", "SponsorBlock"),
         ("ERROR: algo completamente nuevo", "actualizar yt-dlp"),
     ],
 )
@@ -28,12 +33,17 @@ def test_traduce_errores(texto, esperado):
     assert esperado in m.traducir_error(texto)
 
 
+def _codec(receta):
+    return next(p["preferredcodec"] for p in receta["postprocessors"] if "preferredcodec" in p)
+
+
 def test_recetas():
     recetas = m.recetas(720)
     assert set(recetas) == set(m.FORMATOS)
     assert recetas["mp4"]["merge_output_format"] == "mp4"
     assert recetas["mp4"]["format_sort"][0] == "res:720"
-    assert recetas["mp3"]["postprocessors"][0]["preferredcodec"] == "mp3"
+    assert _codec(recetas["mp3"]) == "mp3"
+    assert _codec(recetas["m4a"]) == "m4a"
     assert recetas["wav"]["postprocessors"][0]["preferredcodec"] == "wav"
 
 
@@ -90,6 +100,66 @@ def test_comprobar(tmp_path):
 def test_validar(tmp_path, info, mensaje):
     with pytest.raises(m.ErrorMotor, match=mensaje):
         _motor(tmp_path)._validar(info)
+
+
+def test_validar_recorte_fuera_del_video(tmp_path):
+    motor = _motor(tmp_path)
+    with pytest.raises(m.ErrorMotor, match=r"dura 1:30: el recorte"):
+        motor._validar({"duration": 90}, Opciones(inicio=90))
+    motor._validar({"duration": 90}, Opciones(inicio=89, fin=500))
+
+
+def _pasos(opciones):
+    return [p["key"] for p in opciones.get("postprocessors", [])]
+
+
+def test_opciones_de_calidad(tmp_path):
+    motor = _motor(tmp_path, altura_max=720)
+    progreso = m._Progreso(lambda a: None, threading.Event())
+    assert motor._opciones(tmp_path, "mp4", progreso, Opciones(calidad=480))["format_sort"][0] == "res:480"
+    # Pedir más de lo que permite el servidor no sirve de nada.
+    assert motor._opciones(tmp_path, "mp4", progreso, Opciones(calidad=2160))["format_sort"][0] == "res:720"
+
+
+def test_opciones_con_subtitulos_y_corte(tmp_path):
+    motor = _motor(tmp_path)
+    progreso = m._Progreso(lambda a: None, threading.Event())
+    video = motor._opciones(
+        tmp_path, "mp4", progreso, Opciones(subtitulos="es", inicio=5, sin_patrocinios=True)
+    )
+    assert video["writesubtitles"]
+    # Los subtítulos tienen que estar dentro antes de cortar, o se desincronizan.
+    assert _pasos(video) == ["FFmpegEmbedSubtitle", "ModifyChapters"]
+    assert video["postprocessors"][1]["remove_ranges"] == [(0, 5)]
+    assert video["postprocessors"][1]["remove_sponsor_segments"] == ["sponsor", "selfpromo"]
+
+    audio = motor._opciones(tmp_path, "mp3", progreso, Opciones(inicio=5, fin=9))
+    assert _pasos(audio) == [
+        "FFmpegThumbnailsConvertor",
+        "FFmpegExtractAudio",
+        "ModifyChapters",
+        "FFmpegMetadata",
+        "EmbedThumbnail",
+    ]
+    corte = audio["postprocessors"][2]
+    assert corte["remove_ranges"] == [(0, 5), (9, m._SIN_FIN)] and corte["remove_sponsor_segments"] == []
+    # Sin opciones, el MP4 no pasa por ningún paso de más.
+    assert _pasos(motor._opciones(tmp_path, "mp4", progreso)) == []
+
+
+@pytest.mark.parametrize(
+    "info, esperado",
+    [
+        ({"subtitles": {"es-419": [1], "es": [1]}, "automatic_captions": {"es-orig": [1]}}, ("es", False)),
+        ({"subtitles": {"en": [1], "es-ES": [1]}}, ("es-ES", False)),
+        ({"automatic_captions": {"es": [1], "es-orig": [1]}}, ("es-orig", True)),
+        ({"subtitles": {"en": [1]}, "automatic_captions": {"es": [1]}}, ("es", True)),
+        ({"subtitles": {"est": [1]}}, (None, False)),
+        ({"subtitles": None}, (None, False)),
+    ],
+)
+def test_elegir_subtitulos(info, esperado):
+    assert m.elegir_subtitulos(info, "es") == esperado
 
 
 def test_validar_acepta_un_video_normal(tmp_path):
@@ -154,11 +224,24 @@ class _YDLFalso:
     """Imita lo justo de YoutubeDL: extract_info, process_ie_result y los ganchos."""
 
     comportamiento = "ok"
+    patrocinios: ClassVar[list] = []
     ultimas_opciones: ClassVar[dict] = {}
+
+    info: ClassVar[dict] = {}
+    ultimo_info: ClassVar[dict] = {}
 
     def __init__(self, opciones):
         type(self).ultimas_opciones = opciones
-        self.opciones = opciones
+        self.opciones = self.params = opciones
+        self.anadidos: list = []
+
+    def urlopen(self, url):
+        if url == "https://y/429":
+            raise HTTPError(Response(io.BytesIO(), url, {}, 429))
+        return io.BytesIO(f"WEBVTT {url}".encode())
+
+    def add_post_processor(self, pp, when):
+        self.anadidos.append((type(pp).__name__, when))
 
     def __enter__(self):
         return self
@@ -172,9 +255,10 @@ class _YDLFalso:
             raise DownloadError("ERROR: [youtube] x: Video unavailable")
         if self.comportamiento == "vacio":
             return None
-        return {"title": "Título", "duration": 10, "format_id": "18", "filesize": 10}
+        return {"title": "Título", "duration": 10, "format_id": "18", "filesize": 10, **self.info}
 
     def process_ie_result(self, info, download):
+        type(self).ultimo_info = info
         if self.comportamiento == "cancelar":
             raise DownloadCancelled
         destino = Path(self.opciones["paths"]["home"])
@@ -184,14 +268,65 @@ class _YDLFalso:
             return {**info, "requested_downloads": []}
         ruta = destino / "Título.mp3"
         ruta.write_bytes(b"x")
+        if self.anadidos:
+            assert self.anadidos == [("SponsorBlockPP", "after_filter")]
+            info = {**info, "sponsorblock_chapters": self.patrocinios}
         return {**info, "requested_downloads": [{"filepath": str(ruta)}]}
 
 
 @pytest.fixture
 def ydl_falso(monkeypatch):
     monkeypatch.setattr(yt_dlp, "YoutubeDL", _YDLFalso)
+    monkeypatch.setattr(_YDLFalso, "info", {})
+    monkeypatch.setattr(_YDLFalso, "patrocinios", [])
     yield _YDLFalso
     _YDLFalso.comportamiento = "ok"
+
+
+def _pedir(tmp_path, formato="mp4", **opciones):
+    return _motor(tmp_path).descargar(
+        "jNQXAC9IVRw", formato, tmp_path, lambda a: None, threading.Event(), Opciones(**opciones)
+    )
+
+
+def test_descargar_con_subtitulos(tmp_path, ydl_falso):
+    ydl_falso.info = {
+        "subtitles": {"es-ES": [{"ext": "json3", "url": "https://y/j"}, {"ext": "vtt", "url": "https://y/v"}]}
+    }
+    assert _pedir(tmp_path, subtitulos="es").nota is None
+    assert ydl_falso.ultimo_info["subtitles"] == {"es-ES": [{"ext": "vtt", "data": "WEBVTT https://y/v"}]}
+    assert ydl_falso.ultimas_opciones["subtitleslangs"] == ["es-ES"]
+    ydl_falso.info = {"automatic_captions": {"es": [{"ext": "vtt", "url": "https://y/a"}]}}
+    assert "automáticos" in _pedir(tmp_path, subtitulos="es").nota
+
+
+@pytest.mark.parametrize(
+    "info, nota",
+    [
+        ({}, "El vídeo no tiene subtítulos en español."),
+        ({"subtitles": {"es": [{"ext": "json3", "url": "https://y/j"}]}}, "El vídeo no tiene"),
+        ({"automatic_captions": {"es": [{"ext": "vtt", "url": "https://y/429"}]}}, "el vídeo va sin ellos"),
+    ],
+)
+def test_sin_subtitulos_el_video_se_entrega_igual(tmp_path, ydl_falso, info, nota):
+    ydl_falso.info = info
+    resultado = _pedir(tmp_path, subtitulos="es")
+    assert nota in resultado.nota and resultado.archivo.is_file()
+    assert ydl_falso.ultimo_info["subtitles"] == ydl_falso.ultimo_info["automatic_captions"] == {}
+
+
+def test_el_recorte_del_mp4_avisa_de_que_no_es_exacto(tmp_path, ydl_falso):
+    assert "unos segundos antes" in _pedir(tmp_path, inicio=5).nota
+    assert _pedir(tmp_path, fin=5).nota is None
+    assert _pedir(tmp_path, "mp3", inicio=5).nota is None
+
+
+def test_descargar_sin_patrocinios(tmp_path, ydl_falso):
+    assert _pedir(tmp_path, "mp3", sin_patrocinios=True).nota == "Nadie ha marcado patrocinios en este vídeo."
+    ydl_falso.patrocinios = [{"category": "sponsor"}]
+    assert _pedir(tmp_path, "mp3", sin_patrocinios=True).nota == "Se ha quitado un patrocinio."
+    ydl_falso.patrocinios = [{"category": "sponsor"}, {"category": "selfpromo"}, {"category": "intro"}]
+    assert _pedir(tmp_path, "mp3", sin_patrocinios=True).nota == "Se han quitado 2 patrocinios."
 
 
 def test_descargar_bien(tmp_path, ydl_falso):
@@ -200,7 +335,8 @@ def test_descargar_bien(tmp_path, ydl_falso):
     assert resultado.archivo == tmp_path / "Título.mp3"
     assert resultado.titulo == "Título"
     assert [a.fase for a in avisos][:2] == ["preparando", "descargando"]
-    assert ydl_falso.ultimas_opciones["postprocessors"][0]["preferredcodec"] == "mp3"
+    assert _codec(ydl_falso.ultimas_opciones) == "mp3"
+    assert resultado.nota is None
 
 
 @pytest.mark.parametrize(

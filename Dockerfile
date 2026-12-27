@@ -58,7 +58,7 @@ RUN useradd --system --uid 10001 --no-create-home bajamar \
 USER bajamar
 EXPOSE 8030
 LABEL org.opencontainers.image.title="Bajamar" \
-      org.opencontainers.image.description="Descarga vídeos de YouTube en MP4, MP3 o WAV" \
+      org.opencontainers.image.description="Descarga vídeos de YouTube en MP4, MP3, M4A o WAV" \
       org.opencontainers.image.source="https://github.com/javier-hernaez/bajamar"
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8030/api/estado', timeout=4)"]

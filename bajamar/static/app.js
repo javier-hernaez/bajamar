@@ -11,7 +11,14 @@ const barra = $("barra");
 const estado = $("estado");
 const botonesFormato = formulario.querySelectorAll("button[name=formato]");
 
+const inicio = $("inicio");
+const fin = $("fin");
+const calidad = $("calidad");
+const subtitulos = $("subtitulos");
+const sinPatrocinios = $("sin-patrocinios");
+
 const CLAVE_GUARDADA = "bajamar.clave";
+const PREFERENCIAS = "bajamar.opciones";
 const ACTIVOS = ["en_cola", "preparando", "descargando", "procesando"];
 const numero = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 });
 
@@ -38,6 +45,45 @@ function tiempo(segundos) {
   if (segundos < 60) return `${segundos} s`;
   const m = Math.floor(segundos / 60);
   return m < 60 ? `${m} min ${segundos % 60} s` : `${Math.floor(m / 60)} h ${m % 60} min`;
+}
+
+// La calidad, los subtítulos y los patrocinios se recuerdan en este navegador; el recorte es de cada vídeo.
+function guardarPreferencias() {
+  const valores = { calidad: calidad.value, subtitulos: subtitulos.value, sinPatrocinios: sinPatrocinios.checked };
+  try { localStorage.setItem(PREFERENCIAS, JSON.stringify(valores)); } catch { /* sin almacenamiento */ }
+}
+
+function recuperarPreferencias() {
+  let valores = null;
+  try { valores = JSON.parse(localStorage.getItem(PREFERENCIAS)); } catch { /* nada guardado o ilegible */ }
+  if (!valores) return;
+  for (const [campo, valor] of [[calidad, valores.calidad], [subtitulos, valores.subtitulos]]) {
+    if ([...campo.options].some((o) => o.value === valor)) campo.value = valor;
+  }
+  sinPatrocinios.checked = valores.sinPatrocinios === true;
+}
+
+// Con el desplegable cerrado se ve qué hay puesto: si no, un recorte olvidado sorprende.
+function pintarResumen() {
+  const partes = [];
+  const [de, a] = [inicio.value.trim(), fin.value.trim()];
+  if (de && a) partes.push(`de ${de} a ${a}`);
+  else if (de) partes.push(`desde ${de}`);
+  else if (a) partes.push(`hasta ${a}`);
+  if (calidad.value) partes.push(`${calidad.value}p`);
+  if (subtitulos.value) partes.push(`subtítulos en ${subtitulos.selectedOptions[0].text.toLowerCase()}`);
+  if (sinPatrocinios.checked) partes.push("sin patrocinios");
+  $("resumen").textContent = partes.join(" · ");
+}
+
+function leerOpciones() {
+  return {
+    inicio: inicio.value.trim(),
+    fin: fin.value.trim(),
+    calidad: Number(calidad.value) || null,
+    subtitulos: subtitulos.value || null,
+    sin_patrocinios: sinPatrocinios.checked,
+  };
 }
 
 function mostrarAviso(texto) {
@@ -69,6 +115,8 @@ function pintar(datos) {
   $("titulo").textContent = datos.titulo || "Preparando…";
   if (datos.miniatura && $("miniatura").src !== datos.miniatura) $("miniatura").src = datos.miniatura;
   estado.classList.toggle("error", datos.estado === "error");
+  $("nota").textContent = datos.nota || "";
+  $("nota").hidden = !datos.nota;
   $("cancelar").hidden = !ACTIVOS.includes(datos.estado);
   $("otro").hidden = ACTIVOS.includes(datos.estado);
   $("enlace").hidden = datos.estado !== "listo";
@@ -115,19 +163,29 @@ function descargarFichero(id) {
 
 async function consultar() {
   if (!trabajo) return;
+  const consultado = trabajo;
   let respuesta;
+  let datos;
   try {
-    respuesta = await fetch(`/api/trabajos/${trabajo.id}`, { cache: "no-store" });
+    respuesta = await fetch(`/api/trabajos/${consultado.id}`, { cache: "no-store" });
+    if (respuesta.status !== 404) {
+      // Con el servidor parado, el proxy contesta por él con una página de error, no con JSON.
+      if (!respuesta.ok) throw new Error(`Error ${respuesta.status}`);
+      datos = await respuesta.json();
+    }
   } catch {
-    temporizador = setTimeout(consultar, 2500); // sin conexión un momento: se reintenta
+    if (trabajo !== consultado) return;
+    pintarBarra(null);
+    estado.textContent = "El servidor no responde. Reintentando…";
+    temporizador = setTimeout(consultar, 2500);
     return;
   }
+  if (trabajo !== consultado) return; // se canceló, o se pidió otra, mientras llegaba la respuesta
   if (respuesta.status === 404) {
     terminar();
     pintar({ estado: "error", error: "La descarga se ha perdido (¿se reinició el servidor?). Vuelve a pedirla." });
     return;
   }
-  const datos = await respuesta.json();
   trabajo.estado = datos.estado;
   pintar(datos);
   if (datos.estado === "listo") {
@@ -161,7 +219,7 @@ async function empezar(formato) {
     respuesta = await fetch("/api/trabajos", {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Clave": clave },
-      body: JSON.stringify({ url, formato }),
+      body: JSON.stringify({ url, formato, opciones: leerOpciones() }),
     });
   } catch {
     ocupado(false);
@@ -195,6 +253,11 @@ formulario.addEventListener("submit", (evento) => {
   empezar(formato);
 });
 
+$("opciones").addEventListener("input", () => {
+  guardarPreferencias();
+  pintarResumen();
+});
+
 $("cancelar").addEventListener("click", () => {
   if (!trabajo) return;
   fetch(`/api/trabajos/${trabajo.id}`, { method: "DELETE" }).catch(() => {});
@@ -208,6 +271,9 @@ $("otro").addEventListener("click", () => {
   trabajo = null;
   tarjeta.hidden = true;
   campoUrl.value = "";
+  inicio.value = "";
+  fin.value = "";
+  pintarResumen();
   campoUrl.focus();
 });
 
@@ -230,6 +296,12 @@ window.addEventListener("pagehide", () => {
     .then((r) => r.json())
     .then((config) => {
       if (config.clave && !leerClave()) bloqueClave.hidden = false;
+      calidad.options[0].text = `Hasta ${config.altura_max}p`;
+      for (const altura of config.alturas) calidad.add(new Option(`${altura}p`, String(altura)));
     })
-    .catch(() => {});
+    .catch(() => {})
+    .finally(() => {
+      recuperarPreferencias();
+      pintarResumen();
+    });
 })();

@@ -4,8 +4,11 @@ Se ejecuta en la imagen oficial de Playwright: make interfaz
 """
 
 import dataclasses
+import re
 
 import pytest
+
+from bajamar.opciones import Opciones
 
 from .conftest import ID_VIDEO, arrancar, detener
 
@@ -82,6 +85,47 @@ def test_progreso_y_cancelar(pagina, web):
     assert gestor.resumen()["activos"] == 0
 
 
+def test_sigue_tras_un_error_del_proxy(pagina, web):
+    url, _, _ = web
+    consultas = []
+
+    def responder(ruta):
+        consultas.append(ruta.request.url)
+        if len(consultas) == 1:
+            ruta.fulfill(status=502, content_type="text/html", body="<h1>Bad gateway</h1>")
+        else:
+            ruta.continue_()
+
+    pagina.route(re.compile(r"/api/trabajos/[^/]+$"), responder)
+    pagina.goto(url)
+    pagina.get_by_label("Enlace de YouTube").fill(ID_VIDEO)
+    with pagina.expect_download():
+        pagina.get_by_role("button", name="MP3").click()
+        pagina.locator("#estado").get_by_text("El servidor no responde").wait_for()
+    assert pagina.get_by_text("Listo: Vídeo «de prueba».mp3").is_visible()
+
+
+def test_cancelar_con_una_consulta_en_marcha(pagina, web):
+    url, motor, _ = web
+    motor.esperar = True
+    pendientes = []
+    pagina.route(re.compile(r"/api/trabajos/[^/]+$"), lambda ruta: pendientes.append(ruta))
+    pagina.goto(url)
+    pagina.get_by_label("Enlace de YouTube").fill(ID_VIDEO)
+    with pagina.expect_request(re.compile(r"/api/trabajos/[^/]+$")):
+        pagina.get_by_role("button", name="MP4").click()
+    pagina.get_by_role("button", name="Cancelar").click()
+    pagina.wait_for_timeout(100)
+    for ruta in pendientes:
+        if ruta.request.method == "GET":
+            ruta.fulfill(json={"estado": "descargando", "progreso": 0.5})
+        else:
+            ruta.continue_()
+    pagina.wait_for_timeout(200)
+    # Ni vuelve a salir la tarjeta ni hay errores de JavaScript (lo comprueba el fixture).
+    assert not pagina.locator("#tarjeta").is_visible()
+
+
 def test_errores_visibles(pagina, web):
     url, motor, _ = web
     pagina.goto(url)
@@ -95,6 +139,42 @@ def test_errores_visibles(pagina, web):
     pagina.get_by_label("Enlace de YouTube").fill(ID_VIDEO)
     pagina.get_by_role("button", name="WAV").click()
     pagina.locator("#estado.error").get_by_text("El vídeo es privado.").wait_for()
+
+
+def test_opciones(pagina, web):
+    url, motor, _ = web
+    motor.nota = "Los subtítulos son los automáticos de YouTube."
+    pagina.goto(url)
+    pagina.get_by_text("Opciones").click()
+    pagina.get_by_label("Desde").fill("0:10")
+    pagina.get_by_label("Hasta").fill("1:00")
+    pagina.get_by_label("Calidad del MP4").select_option("720p")
+    pagina.get_by_label("Subtítulos del MP4").select_option("Español")
+    pagina.get_by_label("Quitar patrocinios").check()
+    resumen = "de 0:10 a 1:00 · 720p · subtítulos en español · sin patrocinios"
+    assert pagina.locator("#resumen").inner_text() == resumen
+    pagina.get_by_label("Enlace de YouTube").fill(ID_VIDEO)
+    with pagina.expect_download():
+        pagina.get_by_role("button", name="MP4").click()
+    assert motor.opciones == [Opciones(720, 10, 60, "es", True)]
+    assert pagina.get_by_text("Los subtítulos son los automáticos").is_visible()
+
+    # El recorte es de ese vídeo; lo demás se recuerda, también al volver otro día.
+    pagina.get_by_role("button", name="Descargar otro").click()
+    assert pagina.locator("#resumen").inner_text() == "720p · subtítulos en español · sin patrocinios"
+    pagina.reload()
+    pagina.locator("#resumen").get_by_text("720p · subtítulos en español · sin patrocinios").wait_for()
+
+
+def test_recorte_mal_escrito(pagina, web):
+    url, motor, _ = web
+    pagina.goto(url)
+    pagina.get_by_text("Opciones").click()
+    pagina.get_by_label("Desde").fill("un minuto")
+    pagina.get_by_label("Enlace de YouTube").fill(ID_VIDEO)
+    pagina.get_by_role("button", name="M4A").click()
+    pagina.get_by_role("alert").get_by_text("Escribe los tiempos del recorte como 1:30").wait_for()
+    assert motor.llamadas == []
 
 
 def test_enlace_compartido_desde_otra_app(pagina, web):
@@ -131,6 +211,7 @@ def test_movil_sin_desbordes(navegador, web):
     contexto = navegador.new_context(viewport={"width": 360, "height": 740})
     pagina = contexto.new_page()
     pagina.goto(url)
+    pagina.get_by_text("Opciones").click()
     ancho = pagina.evaluate("document.documentElement.scrollWidth")
     assert ancho <= 360
     contexto.close()

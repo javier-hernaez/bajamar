@@ -3,6 +3,7 @@ import time
 
 import pytest
 
+from bajamar.opciones import Opciones
 from bajamar.servidor import disposicion
 
 from .conftest import ID_VIDEO, arrancar, detener
@@ -50,7 +51,13 @@ def test_config_y_estado(servidor):
     _, _, cliente = servidor
     estado, datos = cliente.json("GET", "/api/config")
     assert estado == 200
-    assert datos == {"clave": False, "formatos": ["mp4", "mp3", "wav"], "version": "dev"}
+    assert datos == {
+        "clave": False,
+        "formatos": ["mp4", "mp3", "m4a", "wav"],
+        "altura_max": 1080,
+        "alturas": [720, 480, 360],
+        "version": "dev",
+    }
     estado, datos = cliente.json("GET", "/api/estado")
     assert estado == 200 and datos["ok"] is True and datos["activos"] == 0
 
@@ -108,6 +115,8 @@ def test_descarga_de_principio_a_fin(servidor, motor):
         ({"url": "https://vimeo.com/1", "formato": "mp3"}, "Solo se admiten"),
         ({"url": f"https://youtu.be/{ID_VIDEO}", "formato": "flac"}, "Elige"),
         ({"formato": "mp3"}, "Pega"),
+        ({"url": ID_VIDEO, "formato": "mp3", "opciones": {"inicio": "luego"}}, "1:30"),
+        ({"url": ID_VIDEO, "formato": "mp4", "opciones": {"calidad": 5000}}, "calidad"),
         ([1, 2], "JSON"),
     ],
 )
@@ -115,6 +124,17 @@ def test_peticiones_no_validas(servidor, cuerpo, mensaje):
     _, _, cliente = servidor
     estado, datos = cliente.json("POST", "/api/trabajos", cuerpo)
     assert estado == 400 and mensaje in datos["error"]
+
+
+def test_las_opciones_llegan_al_motor(servidor, motor):
+    _, _, cliente = servidor
+    motor.nota = "Se ha quitado un patrocinio."
+    pedido = {"url": ID_VIDEO, "formato": "mp3", "opciones": {"fin": "1:30", "sin_patrocinios": True}}
+    estado, datos = cliente.json("POST", "/api/trabajos", pedido)
+    assert estado == 201
+    _, datos = _esperar(cliente, datos["id"])
+    assert datos["nota"] == "Se ha quitado un patrocinio."
+    assert motor.opciones == [Opciones(fin=90, sin_patrocinios=True)]
 
 
 def test_cuerpo_no_json_o_enorme(servidor):
@@ -224,3 +244,13 @@ def test_estado_avisa_si_falla_todo(servidor):
     gestor.averias_seguidas = 3
     estado, datos = cliente.json("GET", "/api/estado")
     assert estado == 503 and datos["ok"] is False and datos["averias_seguidas"] == 3
+
+
+def test_fichero_borrado_del_disco(servidor):
+    _, gestor, cliente = servidor
+    trabajo = gestor.crear(ID_VIDEO, "mp3", "a")
+    _esperar(cliente, trabajo.id)
+    trabajo.archivo.unlink()
+    estado, datos = cliente.json("GET", f"/api/trabajos/{trabajo.id}/archivo")
+    assert estado == 404 and "ya no está disponible" in datos["error"]
+    assert trabajo.entregando is False
