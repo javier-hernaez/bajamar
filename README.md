@@ -46,6 +46,21 @@ M4A llevan título, autor, capítulos y portada.
 - **El fichero se envía con `sendfile`** (del disco a la red sin pasar por Python).
 - **Límites** configurables: descargas simultáneas, cola, descargas por persona, duración, tamaño y
   resolución máximos. Si alguien cierra la página, su descarga se cancela.
+- **El disco no se llena**: no se empieza una descarga si las que hay en marcha, en el peor caso, no
+  caben en lo que queda libre, ni si ya hay demasiado esperando a que alguien lo recoja.
+
+### Seguridad
+
+- **El servidor lee cada petición entera antes de contestar** y corta la conexión si no está claro
+  dónde acaba (`Transfer-Encoding`, dos `Content-Length`…). Lo que quedara sin leer se tomaría por
+  otra petición, y por la misma conexión del túnel llegan las de todo el mundo.
+- **Topes**: 8 KB y 10 segundos por cuerpo, y 100 conexiones a la vez; a partir de ahí, 503.
+- **Por persona es por casa**: en IPv6 se cuenta el bloque /64, que es lo que recibe cada conexión, no
+  cada una de sus direcciones. La clave admite diez fallos por cuarto de hora.
+- Sin JavaScript de fuera ni en línea (CSP), y HTTPS obligatorio en el navegador que ya haya entrado
+  por HTTPS.
+- Las dependencias van con su resumen criptográfico, y las imágenes de terceros de las que se copian
+  ffmpeg y deno, por huella.
 
 ### Privacidad
 
