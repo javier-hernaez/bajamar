@@ -127,7 +127,7 @@ Todo por variables de entorno, todas opcionales (en el servidor, en `deploy/.env
 | `BAJAMAR_DURACION_MAX` | `10800` | Duración máxima del vídeo (s) |
 | `BAJAMAR_TAMANO_MAX` | `2147483648` | Tamaño máximo descargado de YouTube (bytes) |
 | `BAJAMAR_ALTURA_MAX` | `1080` | Resolución máxima del MP4 |
-| `BAJAMAR_ESPERA_MAX` | `21474836480` | Bytes listos y sin recoger entre todos; al llegar, no se empiezan más |
+| `BAJAMAR_ESPERA_MAX` | `21474836480` | Bytes listos y sin recoger entre todos; al llegar, no se empiezan más. Una sola persona, como mucho una cuarta parte |
 | `BAJAMAR_CADUCIDAD` | `600` | Segundos que espera un fichero listo antes de borrarse |
 | `BAJAMAR_ABANDONO` | `300` | Sin noticias del navegador en este tiempo, se cancela |
 | `BAJAMAR_CABECERA_IP` | *(vacía)* | Cabecera con la IP real tras un proxy (`CF-Connecting-IP`) |
