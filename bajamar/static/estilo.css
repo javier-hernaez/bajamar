@@ -89,7 +89,7 @@ input:focus-visible, select:focus-visible { border-color: var(--mar); box-shadow
   gap: 10px;
 }
 
-button, .boton {
+button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
