@@ -8,6 +8,9 @@ import re
 from urllib.parse import parse_qs, urlsplit
 
 _ID = re.compile(r"[A-Za-z0-9_-]{11}")
+# Once letras seguidas, o un teléfono, también tienen forma de identificador. Uno de verdad que sea así
+# sale una vez de cada miles, y con el enlace entero se acepta igual.
+_PALABRA_O_NUMERO = re.compile(r"[A-Z]?[a-z_-]+|[A-Z_-]+|[0-9-]+")
 _HOSTS = {
     "youtube.com",
     "www.youtube.com",
@@ -18,7 +21,9 @@ _HOSTS = {
     "youtube-nocookie.com",
 }
 # Rutas con el identificador como primer segmento tras el prefijo: /shorts/ID, /live/ID, /embed/ID…
-_PREFIJOS = ("shorts", "live", "embed", "v", "e")
+_PREFIJOS = ("shorts", "live", "embed", "v", "e", "watch")
+# Lo que se pega al final de un enlace escrito en una frase y nunca es parte de él.
+_CIERRES = ".,;:!?…)]}>»\"'”’"
 # Primer enlace dentro de un texto compartido («Mira esto: https://youtu.be/…»).
 _URL_EN_TEXTO = re.compile(
     r"https?://\S+|(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)/\S+", re.IGNORECASE
@@ -34,17 +39,20 @@ def extraer_id(texto: str) -> str:
     texto = (texto or "").strip()
     if len(texto) > 2048:
         raise EnlaceNoValido("El enlace es demasiado largo.")
-    if _ID.fullmatch(texto):
+    if _ID.fullmatch(texto) and not _PALABRA_O_NUMERO.fullmatch(texto):
         return texto
 
     encontrado = _URL_EN_TEXTO.search(texto)
     if not encontrado:
         raise EnlaceNoValido("Pega un enlace de YouTube.")
-    url = encontrado.group(0).rstrip(".,;)»\"'")
+    url = encontrado.group(0).rstrip(_CIERRES)
     if not url.lower().startswith(("http://", "https://")):
         url = "https://" + url
 
-    partes = urlsplit(url)
+    try:
+        partes = urlsplit(url)
+    except ValueError:  # un «[» suelto, por ejemplo
+        raise EnlaceNoValido("Ese enlace está mal escrito. Cópialo otra vez de YouTube.") from None
     host = (partes.hostname or "").lower()
     if host not in _HOSTS:
         raise EnlaceNoValido("Solo se admiten enlaces de YouTube.")
@@ -53,7 +61,7 @@ def extraer_id(texto: str) -> str:
     candidato = None
     if host == "youtu.be":
         candidato = segmentos[0] if segmentos else None
-    elif segmentos[:1] == ["watch"]:
+    elif segmentos == ["watch"]:
         candidato = (parse_qs(partes.query).get("v") or [None])[0]
     elif len(segmentos) >= 2 and segmentos[0] in _PREFIJOS:
         candidato = segmentos[1]

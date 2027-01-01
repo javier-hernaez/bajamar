@@ -45,6 +45,10 @@ class Rechazado(Exception):
 
 ACTIVOS = ("en_cola", "preparando", "descargando", "procesando")
 
+# De lo que puede haber listo y sin recoger, lo más que puede ser de una sola persona: pedir vídeos y no
+# guardarlos dejaría sin sitio a las demás.
+_PARTE_POR_PERSONA = 1 / 4
+
 
 @dataclass
 class Trabajo:
@@ -139,6 +143,8 @@ class Gestor:
             activos = [t for t in self._trabajos.values() if t.estado in ACTIVOS]
             if sum(1 for t in activos if t.cliente == cliente) >= self.config.max_por_ip:
                 raise Rechazado("Ya tienes descargas en marcha. Espera a que terminen.")
+            if self._sin_recoger(cliente) >= self.config.espera_max * _PARTE_POR_PERSONA:
+                raise Rechazado("Tienes ficheros listos sin guardar. Guárdalos o espera a que se borren.")
             if len(activos) >= self.config.max_cola:
                 raise Rechazado("El servidor está ocupado. Prueba en unos minutos.", 503)
             if not self._hay_sitio(len(activos) + 1):
@@ -153,6 +159,10 @@ class Gestor:
             self._trabajos[trabajo.id] = trabajo
         self._cola.put(trabajo.id)
         return trabajo
+
+    def _sin_recoger(self, cliente: str) -> int:
+        """Bytes listos que esta persona ha dejado sin guardar; lo que se está enviando no cuenta."""
+        return sum(t.tamano for t in self._trabajos.values() if t.cliente == cliente and not t.entregando)
 
     def _hay_sitio(self, descargas: int) -> bool:
         """Con el disco lleno no falla solo Bajamar, sino todo lo que haya en el equipo: se cuenta con lo

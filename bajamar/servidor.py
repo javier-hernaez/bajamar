@@ -150,6 +150,10 @@ class Manejador(BaseHTTPRequestHandler):
         cualquiera colaría las suyas entre las de otro."""
         if not super().parse_request():
             return False
+        try:
+            urlsplit(self.path)
+        except ValueError:
+            return self._cortar(HTTPStatus.BAD_REQUEST, "Dirección mal escrita.")
         largos = self.headers.get_all("Content-Length") or ["0"]
         if (
             "Transfer-Encoding" in self.headers
