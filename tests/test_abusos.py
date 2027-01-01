@@ -179,7 +179,7 @@ def test_lo_que_nadie_recoge_tiene_un_tope(config, motor):
     gestor = Gestor(dataclasses.replace(config, espera_max=len(motor.contenido) * 2, max_por_ip=9), motor)
     gestor.iniciar()
     try:
-        listos = [gestor.crear(ID_VIDEO, "mp3", "a") for _ in range(2)]
+        listos = [gestor.crear(ID_VIDEO, "mp3", cliente) for cliente in ("c", "d")]
         for trabajo in listos:
             esperar_estado(gestor, trabajo.id, ("listo",))
         with pytest.raises(Rechazado, match="no tiene sitio") as rechazo:
@@ -187,6 +187,24 @@ def test_lo_que_nadie_recoge_tiene_un_tope(config, motor):
         assert rechazo.value.estado_http == 503
         gestor.cancelar(listos[0].id)
         gestor.crear(ID_VIDEO, "mp3", "b")
+    finally:
+        gestor.parar()
+
+
+def test_una_sola_persona_no_ocupa_todo_el_sitio(config, motor):
+    gestor = Gestor(dataclasses.replace(config, espera_max=len(motor.contenido) * 8), motor)
+    gestor.iniciar()
+    try:
+        listos = []
+        for _ in range(2):
+            listos.append(gestor.crear(ID_VIDEO, "mp3", "a"))
+            esperar_estado(gestor, listos[-1].id, ("listo",))
+        with pytest.raises(Rechazado, match="sin guardar"):
+            gestor.crear(ID_VIDEO, "mp3", "a")
+        gestor.crear(ID_VIDEO, "mp3", "b")
+        # Lo que ya se está guardando no le impide pedir otro.
+        gestor.archivo_para_entregar(listos[0].id)
+        gestor.crear(ID_VIDEO, "mp3", "a")
     finally:
         gestor.parar()
 

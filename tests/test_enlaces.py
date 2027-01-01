@@ -25,10 +25,18 @@ ID = "jNQXAC9IVRw"
         f"Mira este vídeo: https://youtu.be/{ID}. ¡Es el primero!",
         f"«https://youtu.be/{ID}»",
         f"HTTPS://WWW.YOUTUBE.COM/watch?v={ID}",
+        f"https://www.youtube.com/watch/{ID}",
+        f"https://www.youtube.com/watch?v={ID}…",
+        f"(https://youtu.be/{ID}!)",
+        f"[{ID}](https://youtu.be/{ID})",
     ],
 )
 def test_reconoce_enlaces_de_youtube(texto):
     assert extraer_id(texto) == ID
+
+
+def test_un_identificador_que_parece_una_palabra_se_acepta_con_el_enlace():
+    assert extraer_id("https://youtu.be/descargalos") == "descargalos"
 
 
 @pytest.mark.parametrize(
@@ -36,6 +44,13 @@ def test_reconoce_enlaces_de_youtube(texto):
     [
         ("", "Pega"),
         ("hola", "Pega"),
+        ("descargalos", "Pega"),
+        ("Descargalos", "Pega"),
+        ("DESCARGALOS", "Pega"),
+        ("34612345678", "Pega"),
+        ("https://[youtube.com/watch?v=" + ID, "mal escrito"),
+        ("https://[", "mal escrito"),
+        ("https://www.youtube.com/watch", "No encuentro"),
         (f"https://vimeo.com/{ID}", "Solo se admiten"),
         (f"https://youtube.com.ejemplo.net/watch?v={ID}", "Solo se admiten"),
         (f"https://youtube.com@127.0.0.1/watch?v={ID}", "Solo se admiten"),

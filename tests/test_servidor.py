@@ -19,6 +19,14 @@ def _esperar(cliente, id_trabajo, estados=("listo", "error")):
     raise AssertionError(datos)
 
 
+def test_un_corchete_suelto_tiene_respuesta(servidor):
+    _, _, cliente = servidor
+    pedido = {"url": f"https://[youtube.com/watch?v={ID_VIDEO}", "formato": "mp3"}
+    estado, datos = cliente.json("POST", "/api/trabajos", pedido)
+    assert estado == 400 and "mal escrito" in datos["error"]
+    assert cliente.json("GET", "http://[/api/estado", cabeceras={"Host": "x"})[0] == 400
+
+
 def test_pagina_y_estaticos(servidor):
     _, _, cliente = servidor
     estado, cabeceras, cuerpo = cliente.pedir("GET", "/")
